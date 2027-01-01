@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kolej Kediaman UPSI – EduGreen | IoT Smart Water Monitoring Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b1622;
+      --surface: #111f2e;
+      --border: rgba(56, 189, 248, 0.25);
+      --green: #10b981;
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #122d46 0%, var(--bg) 55%);
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      border-radius: 16px;
+    }
+
+    .tab-btn {
+      transition: all 0.2s ease;
+    }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: #38bdf8;
+      color: #f8fafc;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
+    }
+
+    .arch-node {
+      cursor: pointer;
+      transition: transform 0.2s ease, filter 0.2s ease;
+    }
+    .arch-node:hover {
+      filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.7));
+    }
+    .arch-node.selected rect,
+    .arch-node.selected circle {
+      stroke: #38bdf8 !important;
+      stroke-width: 3 !important;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.45; }
+    }
+    .live-dot {
+      animation: pulseDot 1.4s infinite ease-in-out;
+    }
+
+    @keyframes alertBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.25); }
+      50% { box-shadow: 0 0 24px 0 rgba(239, 68, 68, 0.55); }
+    }
+    .alert-glow {
+      animation: alertBorder 1.1s infinite ease-in-out;
+    }
+
+    @keyframes sprayAnim {
+      0% { transform: translate(0, 0) scale(1); opacity: 0.9; }
+      100% { transform: translate(var(--tx), var(--ty)) scale(0.3); opacity: 0; }
+    }
+    .spray-drop {
+      animation: sprayAnim 0.7s infinite ease-out;
+    }
+
+    @keyframes beamPulse {
+      0%, 100% { opacity: 0.22; }
+      50% { opacity: 0.55; }
+    }
+    .us-beam {
+      animation: beamPulse 1s infinite ease-in-out;
+    }
+
+    /* Custom range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #1e293b;
+      height: 8px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #f8fafc;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+    }
+
+    /* Mobile popup transition */
+    #mobile-toast {
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+    #mobile-toast.hidden-toast {
+      transform: translateY(130%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    #mobile-toast.show-toast {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Smooth tab view fade */
+    .view-panel {
+      display: none;
+      animation: fadeIn 0.25s ease;
+    }
+    .view-panel.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
+  </style>
+</head>
+<body class="flex flex-col">
+
+  <!-- Top Header & Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-[#0b1622]/90 backdrop-blur-md border-b border-sky-400/20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-widest uppercase bg-gradient-to-r from-emerald-600 to-sky-600 text-white shadow">
+            UPSI • EduGreen
+          </span>
+          <div>
+            <h1 class="text-sm sm:text-base font-bold text-slate-100 leading-tight">
+              Kolej Kediaman UPSI – Smart Water Monitoring
+            </h1>
+            <p class="text-[11px] text-slate-400 hidden sm:block">
+              Interactive IoT Prototype: Leak Detection &amp; Rooftop Tank Overflow Prevention
+            </p>
+          </div>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono-tech text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 shrink-0">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+          LoRaWAN 915MHz
+        </span>
+      </div>
+
+      <!-- Clickable Tab Navigation -->
+      <nav class="flex flex-wrap gap-2" id="nav-tabs">
+        <button class="tab-btn active px-3 py-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800/70 text-slate-300" data-tab="overview">
+          1. Overview &amp; Architecture
+        </button>
+        <button class="tab-btn px-3 py-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800/70 text-slate-300" data-tab="simulation">
+          2. Live Simulation
+        </button>
+        <button class="tab-btn px-3 py-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800/70 text-slate-300" data-tab="override">
+          3. Manual Override
+        </button>
+        <button class="tab-btn px-3 py-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800/70 text-slate-300" data-tab="logs">
+          4. LoRa Logs &amp; Alerts
+          <span id="alert-badge" class="hidden ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-red-500 text-white font-bold">!</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: OVERVIEW & INTERACTIVE ARCHITECTURE                -->
+    <!-- ========================================================= -->
+    <section id="view-overview" class="view-panel active space-y-5">
+      <div class="glass-card p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <span class="font-mono-tech text-[11px] uppercase tracking-wider text-sky-400">Interactive System Blueprint</span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-0.5">End-to-End IoT Water Monitoring Architecture</h2>
+            <p class="text-sm text-slate-400 mt-1">Click any hardware component in the diagram below to inspect its role, pinout, and telemetry specs.</p>
+          </div>
+          <button onclick="switchTab('simulation')" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm transition shrink-0 shadow-lg shadow-sky-500/20">
+            Launch Live Simulation →
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          <!-- Interactive SVG Architecture Diagram -->
+          <div class="lg:col-span-2 bg-slate-950/70 border border-slate-800 rounded-2xl p-3 overflow-hidden">
+            <svg viewBox="0 0 760 400" class="w-full h-auto select-none">
+              <defs>
+                <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.9"/>
+                  <stop offset="100%" stop-color="#0284c7" stop-opacity="0.95"/>
+                </linearGradient>
+                <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+                </marker>
+              </defs>
+
+              <!-- Connecting Pipes -->
+              <!-- Inlet Pipe -->
+              <path d="M 105 335 L 105 120 L 185 120" fill="none" stroke="#0284c7" stroke-width="10" stroke-linecap="round"/>
+              <!-- Outlet Pipe -->
+              <path d="M 275 185 L 330 185 L 330 335 L 250 335" fill="none" stroke="#0d9488" stroke-width="10" stroke-linecap="round"/>
+              <!-- Wireless LoRa Arc ESP32 -> Gateway -->
+              <path d="M 410 245 Q 485 120 555 190" fill="none" stroke="#10b981" stroke-width="2.5" stroke-dasharray="6 5"/>
+              <!-- Wireless Cloud Arc Gateway -> Cloud -->
+              <path d="M 595 160 Q 640 100 680 95" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="6 5"/>
+
+              <!-- Signal Wires to ESP32 -->
+              <path d="M 230 62 Q 360 55 385 215" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 3"/>
+              <path d="M 145 275 L 350 275" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 3"/>
+              <path d="M 145 205 L 350 245" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="4 3"/>
+              <path d="M 330 250 L 350 250" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="4 3"/>
+
+              <!-- Node: Rooftop Tank + JSN-SR04T -->
+              <g class="arch-node selected" data-node="tank" transform="translate(175, 48)">
+                <rect x="0" y="34" width="110" height="125" rx="10" fill="#0f2942" stroke="#38bdf8" stroke-width="2"/>
+                <rect x="6" y="88" width="98" height="65" rx="6" fill="url(#waterGrad)"/>
+                <rect x="35" y="0" width="40" height="24" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+                <polygon points="48,24 62,24 72,88 38,88" fill="#10b981" opacity="0.28"/>
+                <text x="55" y="16" text-anchor="middle" fill="#e2e8f0" font-size="9" font-family="monospace">JSN-SR04T</text>
+                <text x="55" y="128" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">ROOFTOP</text>
+                <text x="55" y="142" text-anchor="middle" fill="#e0f2fe" font-size="10" font-weight="600">TANK</text>
+              </g>
+
+              <!-- Node: Inlet YF-S201 -->
+              <g class="arch-node" data-node="inlet" transform="translate(65, 178)">
+                <rect x="0" y="0" width="80" height="44" rx="8" fill="#0f172a" stroke="#0284c7" stroke-width="2"/>
+                <circle cx="20" cy="22" r="9" fill="#0284c7" opacity="0.35" stroke="#38bdf8" stroke-width="1.5"/>
+                <text x="53" y="19" text-anchor="middle" fill="#7dd3fc" font-size="9" font-weight="700">INLET</text>
+                <text x="53" y="32" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-family="monospace">YF-S201</text>
+              </g>
+
+              <!-- Node: 12V Motorized Ball Valve -->
+              <g class="arch-node" data-node="valve" transform="translate(58, 252)">
+                <rect x="0" y="0" width="94" height="48" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+                <circle cx="18" cy="24" r="7" fill="#10b981"/>
+                <text x="57" y="20" text-anchor="middle" fill="#fde68a" font-size="9.5" font-weight="700">12V VALVE</text>
+                <text x="57" y="34" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-family="monospace">GPIO-14</text>
+              </g>
+
+              <!-- Node: Outlet YF-S201 -->
+              <g class="arch-node" data-node="outlet" transform="translate(285, 290)">
+                <rect x="0" y="0" width="84" height="44" rx="8" fill="#0f172a" stroke="#14b8a6" stroke-width="2"/>
+                <text x="42" y="19" text-anchor="middle" fill="#5eead4" font-size="9" font-weight="700">OUTLET</text>
+                <text x="42" y="32" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-family="monospace">YF-S201</text>
+              </g>
+
+              <!-- Node: ESP32 + OLED -->
+              <g class="arch-node" data-node="esp32" transform="translate(350, 210)">
+                <rect x="0" y="0" width="98" height="72" rx="10" fill="#064e3b" stroke="#10b981" stroke-width="2"/>
+                <rect x="12" y="10" width="74" height="28" rx="4" fill="#020617" stroke="#34d399" stroke-width="1.2"/>
+                <text x="49" y="28" text-anchor="middle" fill="#34d399" font-size="9" font-family="monospace">STAT: OK</text>
+                <text x="49" y="54" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700">ESP32 + LoRa</text>
+                <text x="49" y="65" text-anchor="middle" fill="#a7f3d0" font-size="8" font-family="monospace">OLED Controller</text>
+                <line x1="82" y1="0" x2="82" y2="-28" stroke="#94a3b8" stroke-width="3"/>
+                <circle cx="82" cy="-30" r="4" fill="#10b981"/>
+              </g>
+
+              <!-- Node: LoRaWAN Gateway -->
+              <g class="arch-node" data-node="gateway" transform="translate(525, 165)">
+                <rect x="0" y="0" width="92" height="125" rx="10" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+                <line x1="46" y1="0" x2="46" y2="-32" stroke="#cbd5e1" stroke-width="4"/>
+                <circle cx="46" cy="-34" r="6" fill="#38bdf8"/>
+                <rect x="16" y="22" width="60" height="40" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2"/>
+                <text x="46" y="45" text-anchor="middle" fill="#38bdf8" font-size="9" font-family="monospace">915 MHz</text>
+                <text x="46" y="88" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="700">LoRaWAN</text>
+                <text x="46" y="102" text-anchor="middle" fill="#94a3b8" font-size="9.5">Gateway</text>
+              </g>
+
+              <!-- Node: Cloud -->
+              <g class="arch-node" data-node="cloud" transform="translate(632, 34)">
+                <rect x="0" y="0" width="114" height="72" rx="20" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>
+                <text x="57" y="28" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800">EduGreen</text>
+                <text x="57" y="43" text-anchor="middle" fill="#7dd3fc" font-size="10" font-weight="600">IoT Cloud</text>
+                <text x="57" y="58" text-anchor="middle" fill="#bae6fd" font-size="8.5" font-family="monospace">MQTT &amp; Alerts</text>
+              </g>
+
+              <!-- Legend Labels -->
+              <text x="16" y="382" fill="#94a3b8" font-size="10" font-family="monospace">Blue/Teal: Water Pipes  •  Amber: Sensor/Actuator Wires  •  Dashed Green/Sky: LoRaWAN Wireless</text>
+            </svg>
+          </div>
+
+          <!-- Component Detail Inspector Card -->
+          <div class="bg-slate-900/90 border border-sky-400/30 rounded-2xl p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span id="detail-badge" class="px-2.5 py-1 rounded-md text-[10px] font-mono-tech font-bold uppercase bg-sky-500/20 text-sky-300 border border-sky-400/30">
+                  Waterproof Ultrasonic
+                </span>
+                <span id="detail-pin" class="font-mono-tech text-[11px] text-emerald-400">TRIG/ECHO</span>
+              </div>
+              <h3 id="detail-title" class="text-lg font-extrabold text-white">Rooftop Tank &amp; JSN-SR04T</h3>
+              <p id="detail-desc" class="text-sm text-slate-300 mt-2 leading-relaxed">
+                Continuously measures the air gap distance from the tank lid down to the water surface to compute real-time water level percentage. Emits a green beam under normal conditions and switches to flashing red when exceeding the overflow limit (default 90%).
+              </p>
+
+              <div class="mt-4 space-y-2 border-t border-slate-800 pt-4">
+                <div class="flex justify-between text-xs">
+                  <span class="text-slate-400">Operating Range</span>
+                  <span id="detail-spec1" class="font-mono-tech text-slate-200">25 cm – 450 cm</span>
+                </div>
+                <div class="flex justify-between text-xs">
+                  <span class="text-slate-400">Alert Trigger</span>
+                  <span id="detail-spec2" class="font-mono-tech text-slate-200">&ge; 90% Level</span>
+                </div>
+                <div class="flex justify-between text-xs">
+                  <span class="text-slate-400">Power Supply</span>
+                  <span id="detail-spec3" class="font-mono-tech text-slate-200">5V DC</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-slate-800 flex gap-2">
+              <button onclick="switchTab('simulation')" class="flex-1 py-2 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition">
+                Test in Simulation
+              </button>
+              <button onclick="switchTab('override')" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition">
+                Manual Control
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: LIVE SIMULATION DASHBOARD                          -->
+    <!-- ========================================================= -->
+    <section id="view-simulation" class="view-panel space-y-5">
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <!-- Left: Real-Time Animated SVG System Diagram -->
+        <div class="xl:col-span-8 glass-card p-4 sm:p-5 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <span class="font-mono-tech text-[10px] uppercase tracking-wider text-sky-400">Real-Time Cutaway Digital Twin</span>
+              <h2 class="text-lg font-bold text-white">Live Water System &amp; LoRaWAN Telemetry Flow</h2>
+            </div>
+            <div id="sim-status-banner" class="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-emerald-500/40 bg-emerald-950/60 text-emerald-300 text-xs font-mono-tech font-bold">
+              <span id="sim-status-icon">✅</span>
+              <span id="sim-status-text">NORMAL</span>
+            </div>
+          </div>
+
+          <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-2 sm:p-3 flex-1 flex items-center justify-center">
+            <svg id="live-svg" viewBox="0 0 760 400" class="w-full h-auto">
+              <!-- Building Cutaway Silhouette -->
+              <rect x="45" y="165" width="320" height="205" rx="8" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+              <line x1="45" y1="235" x2="365" y2="235" stroke="#334155" stroke-width="2"/>
+              <line x1="45" y1="305" x2="365" y2="305" stroke="#334155" stroke-width="2"/>
+              <text x="58" y="185" fill="#475569" font-size="10" font-weight="700">LEVEL 2 (PIPING &amp; DORM)</text>
+              <text x="58" y="255" fill="#475569" font-size="10" font-weight="700">LEVEL 1 (DORM)</text>
+              <text x="58" y="325" fill="#475569" font-size="10" font-weight="700">GROUND FLOOR</text>
+
+              <!-- Inlet Pipe Path -->
+              <path id="path-inlet" d="M 105 368 L 105 90 L 178 90" fill="none" stroke="#0369a1" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- Outlet Pipe Path -->
+              <path id="path-outlet" d="M 278 148 L 325 148 L 325 360" fill="none" stroke="#0f766e" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+
+              <!-- Animated Flow Beads Layer -->
+              <g id="flow-beads-inlet"></g>
+              <g id="flow-beads-outlet"></g>
+
+              <!-- Rooftop Tank -->
+              <g transform="translate(172, 30)">
+                <rect x="0" y="26" width="112" height="122" rx="10" fill="#0b1f33" stroke="#38bdf8" stroke-width="2.5"/>
+                <!-- Water Rect (dynamically updated height/y) -->
+                <rect id="svg-water-fill" x="4" y="80" width="104" height="64" rx="6" fill="#0ea5e9" opacity="0.88"/>
+                <!-- Threshold Dashed Line -->
+                <line id="svg-threshold-line" x1="2" y1="38" x2="110" y2="38" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 3"/>
+                <text id="svg-threshold-lbl" x="116" y="42" fill="#f59e0b" font-size="9" font-family="monospace">90%</text>
+
+                <!-- JSN-SR04T Sensor -->
+                <rect x="36" y="-2" width="40" height="22" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+                <text x="56" y="12" text-anchor="middle" fill="#e2e8f0" font-size="7.5" font-family="monospace">JSN-SR04T</text>
+                <!-- Ultrasonic Beam -->
+                <polygon id="svg-us-beam" class="us-beam" points="48,20 64,20 76,80 36,80" fill="#10b981"/>
+                <text id="svg-tank-pct" x="56" y="102" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="800" font-family="monospace">58%</text>
+              </g>
+
+              <!-- Leak Joint, Spray & Puddle at Level 2 -->
+              <circle cx="325" cy="212" r="7" fill="#475569" stroke="#94a3b8" stroke-width="1.5"/>
+              <g id="svg-leak-group" style="display: none;">
+                <!-- Spray particles -->
+                <circle class="spray-drop" cx="325" cy="212" r="3" fill="#7dd3fc" style="--tx:-28px; --ty:20px; animation-delay:0s"/>
+                <circle class="spray-drop" cx="325" cy="212" r="2.5" fill="#bae6fd" style="--tx:-36px; --ty:10px; animation-delay:0.15s"/>
+                <circle class="spray-drop" cx="325" cy="212" r="3" fill="#38bdf8" style="--tx:-20px; --ty:24px; animation-delay:0.3s"/>
+                <circle class="spray-drop" cx="325" cy="212" r="2.5" fill="#7dd3fc" style="--tx:-42px; --ty:18px; animation-delay:0.45s"/>
+                <!-- Growing Puddle -->
+                <ellipse id="svg-puddle" cx="290" cy="233" rx="6" ry="3" fill="#38bdf8" opacity="0.8"/>
+              </g>
+
+              <!-- 12V Motorized Ball Valve on Inlet -->
+              <g transform="translate(87, 290)">
+                <rect x="0" y="0" width="36" height="30" rx="5" fill="#d97706" stroke="#fde68a" stroke-width="1.5"/>
+                <circle id="svg-valve-led" cx="18" cy="15" r="7" fill="#10b981"/>
+                <rect id="svg-valve-lever" x="14" y="-8" width="8" height="46" rx="3" fill="#f8fafc" transform="rotate(0 18 15)" style="transition: transform 0.35s ease;"/>
+                <text x="-12" y="12" text-anchor="end" fill="#fde68a" font-size="9" font-weight="700">12V VALVE</text>
+                <text id="svg-valve-lbl" x="-12" y="24" text-anchor="end" fill="#34d399" font-size="9" font-family="monospace">OPEN</text>
+              </g>
+
+              <!-- Inlet & Outlet Sensor Tags -->
+              <g transform="translate(76, 198)">
+                <rect x="0" y="0" width="58" height="24" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2"/>
+                <text id="svg-inlet-lbl" x="29" y="15" text-anchor="middle" fill="#7dd3fc" font-size="9" font-family="monospace">18.2 L/m</text>
+              </g>
+              <g transform="translate(296, 260)">
+                <rect x="0" y="0" width="58" height="24" rx="5" fill="#0f172a" stroke="#14b8a6" stroke-width="1.2"/>
+                <text id="svg-outlet-lbl" x="29" y="15" text-anchor="middle" fill="#5eead4" font-size="9" font-family="monospace">18.0 L/m</text>
+              </g>
+
+              <!-- ESP32 + Live Mini OLED Node -->
+              <g transform="translate(395, 210)">
+                <rect x="0" y="0" width="110" height="84" rx="10" fill="#064e3b" stroke="#10b981" stroke-width="2"/>
+                <rect x="10" y="10" width="90" height="48" rx="4" fill="#020617" stroke="#34d399" stroke-width="1.2"/>
+                <text id="oled-stat" x="15" y="24" fill="#34d399" font-size="8.5" font-family="monospace" font-weight="700">STAT: NORMAL</text>
+                <text id="oled-lvl"  x="15" y="36" fill="#e2e8f0" font-size="8.5" font-family="monospace">LVL : 58.0%</text>
+                <text id="oled-vlv"  x="15" y="48" fill="#e2e8f0" font-size="8.5" font-family="monospace">VLV : OPEN</text>
+                <text x="55" y="73" text-anchor="middle" fill="#a7f3d0" font-size="9.5" font-weight="700">ESP32 + LoRa</text>
+                <circle id="svg-esp-led" cx="96" cy="70" r="4" fill="#10b981"/>
+              </g>
+
+              <!-- Wireless Arcs -->
+              <path id="path-lora-1" d="M 485 210 Q 530 115 585 160" fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="5 5" opacity="0.65"/>
+              <path id="path-lora-2" d="M 605 145 Q 640 85 675 78" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 5" opacity="0.65"/>
+              <g id="lora-packets-1"></g>
+              <g id="lora-packets-2"></g>
+
+              <!-- LoRaWAN Gateway Tower -->
+              <g transform="translate(555, 160)">
+                <rect x="0" y="0" width="76" height="145" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.8"/>
+                <line x1="38" y1="0" x2="38" y2="-28" stroke="#cbd5e1" stroke-width="3.5"/>
+                <circle id="svg-gw-beacon" cx="38" cy="-30" r="5" fill="#38bdf8"/>
+                <text x="38" y="66" text-anchor="middle" fill="#f8fafc" font-size="9.5" font-weight="700">LoRaWAN</text>
+                <text x="38" y="80" text-anchor="middle" fill="#38bdf8" font-size="9">Gateway</text>
+                <text x="38" y="102" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="monospace">915 MHz</text>
+              </g>
+
+              <!-- EduGreen IoT Cloud -->
+              <g transform="translate(648, 35)">
+                <rect x="0" y="0" width="98" height="64" rx="18" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>
+                <text x="49" y="28" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800">EduGreen</text>
+                <text x="49" y="43" text-anchor="middle" fill="#7dd3fc" font-size="9.5" font-weight="600">IoT Cloud</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Right: Telemetry Cards & Scenario Buttons -->
+        <div class="xl:col-span-4 space-y-4">
+          <!-- Telemetry Grid -->
+          <div class="glass-card p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Live Telemetry</span>
+              <span class="font-mono-tech text-[10px] text-sky-400">SYNC OK</span>
+            </div>
+
+            <div class="bg-slate-950/65 border border-slate-800 rounded-xl p-3">
+              <div class="flex justify-between text-xs text-slate-400 mb-1">
+                <span>Rooftop Tank Level</span>
+                <span class="font-mono-tech text-sky-400">JSN-SR04T</span>
+              </div>
+              <div class="flex items-baseline gap-1 font-mono-tech">
+                <span id="hud-level" class="text-2xl font-extrabold text-white">58.0</span>
+                <span class="text-xs text-slate-400">%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mt-2">
+                <div id="hud-bar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 rounded-full transition-all duration-150" style="width: 58%;"></div>
+              </div>
+              <div class="flex justify-between font-mono-tech text-[10px] text-slate-400 mt-1.5">
+                <span id="hud-dist">Dist: 76 cm</span>
+                <span>Limit: <span id="hud-limit-lbl">90</span>%</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="bg-slate-950/65 border border-slate-800 rounded-xl p-3">
+                <div class="text-[11px] text-slate-400">Inlet Flow</div>
+                <div class="font-mono-tech text-lg font-bold text-white mt-0.5"><span id="hud-inlet">18.2</span> <span class="text-[10px] text-slate-400">L/min</span></div>
+              </div>
+              <div class="bg-slate-950/65 border border-slate-800 rounded-xl p-3">
+                <div class="text-[11px] text-slate-400">Outlet Flow</div>
+                <div class="font-mono-tech text-lg font-bold text-white mt-0.5"><span id="hud-outlet">18.0</span> <span class="text-[10px] text-slate-400">L/min</span></div>
+              </div>
+            </div>
+
+            <div class="bg-slate-950/65 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold text-slate-200">12V Motorized Ball Valve</div>
+                <div id="hud-valve-sub" class="text-[11px] text-slate-400">Main Supply Active</div>
+              </div>
+              <span id="hud-valve-pill" class="px-3 py-1 rounded-full font-mono-tech text-xs font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-400">
+                OPEN
+              </span>
+            </div>
+          </div>
+
+          <!-- Scenario Control Buttons -->
+          <div class="glass-card p-4 space-y-2.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Simulation Scenarios</span>
+
+            <button onclick="setScenario('NORMAL')" id="sc-normal" class="w-full flex items-center justify-between p-3 rounded-xl border border-emerald-500/40 bg-emerald-950/50 hover:bg-emerald-900/50 text-left transition">
+              <div>
+                <div class="text-xs font-bold text-white">1. Normal Operation</div>
+                <div class="text-[10px] text-emerald-200/80">Balanced flow, smooth fill, valve open</div>
+              </div>
+              <span class="text-lg">💧</span>
+            </button>
+
+            <button onclick="setScenario('LEAK')" id="sc-leak" class="w-full flex items-center justify-between p-3 rounded-xl border border-amber-500/40 bg-amber-950/45 hover:bg-amber-900/50 text-left transition">
+              <div>
+                <div class="text-xs font-bold text-white">2. Simulate Pipe Leak</div>
+                <div class="text-[10px] text-amber-200/80">Outlet drops, spray at Lvl 2, auto-close</div>
+              </div>
+              <span class="text-lg">🔧</span>
+            </button>
+
+            <button onclick="setScenario('OVERFLOW')" id="sc-overflow" class="w-full flex items-center justify-between p-3 rounded-xl border border-red-500/40 bg-red-950/50 hover:bg-red-900/50 text-left transition">
+              <div>
+                <div class="text-xs font-bold text-white">3. Simulate Tank Overflow</div>
+                <div class="text-[10px] text-red-200/80">Level rises &gt; limit, red beam, shutoff</div>
+              </div>
+              <span class="text-lg">🚨</span>
+            </button>
+
+            <button onclick="resetSystem()" class="w-full flex items-center justify-between p-3 rounded-xl border border-sky-500/35 bg-slate-900 hover:bg-slate-800 text-left transition">
+              <div>
+                <div class="text-xs font-bold text-white">4. Reset System</div>
+                <div class="text-[10px] text-slate-400">Clear alerts, stop leak, reopen valve</div>
+              </div>
+              <span class="text-lg">🔄</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: MANUAL OVERRIDE & CONTROLS                         -->
+    <!-- ========================================================= -->
+    <section id="view-override" class="view-panel space-y-5">
+      <div class="glass-card p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div>
+            <span class="font-mono-tech text-[11px] uppercase tracking-wider text-amber-400">Operator Manual Mode</span>
+            <h2 class="text-xl font-extrabold text-white">Manual Override &amp; Hardware Controls</h2>
+            <p class="text-sm text-slate-400 mt-1">Directly adjust tank water level, overflow threshold, leak state, and 12V motorized valve position.</p>
+          </div>
+          <button onclick="toggleManualMode()" id="manual-mode-btn" class="px-4 py-2 rounded-xl border border-sky-400/50 bg-sky-500/20 text-sky-300 font-bold text-xs transition">
+            Manual Override: OFF
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <!-- Water Level Slider -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <div class="flex justify-between items-center">
+              <label class="text-sm font-bold text-white">Rooftop Tank Water Level</label>
+              <span id="ov-level-val" class="font-mono-tech text-lg font-extrabold text-sky-400">58%</span>
+            </div>
+            <input type="range" id="ov-level-slider" min="5" max="100" value="58" class="w-full" />
+            <p class="text-xs text-slate-400">Drag to simulate manual water level changes. Crossing the overflow threshold triggers an alert.</p>
+          </div>
+
+          <!-- Overflow Threshold Slider -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <div class="flex justify-between items-center">
+              <label class="text-sm font-bold text-white">Overflow Threshold Limit</label>
+              <span id="ov-limit-val" class="font-mono-tech text-lg font-extrabold text-amber-400">90%</span>
+            </div>
+            <input type="range" id="ov-limit-slider" min="60" max="98" value="90" class="w-full" />
+            <p class="text-xs text-slate-400">Default limit is 90%. Lower this value to test early emergency shutoff behavior.</p>
+          </div>
+
+          <!-- Motorized Ball Valve Toggle -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 flex items-center justify-between gap-4">
+            <div>
+              <h3 class="text-sm font-bold text-white">12V Motorized Ball Valve</h3>
+              <p class="text-xs text-slate-400 mt-1">ESP32 GPIO-14 manual actuator override.</p>
+            </div>
+            <button onclick="manualToggleValve()" id="ov-valve-btn" class="px-5 py-2.5 rounded-xl font-mono-tech text-xs font-bold border border-emerald-500/50 bg-emerald-500/20 text-emerald-300 transition">
+              OPEN
+            </button>
+          </div>
+
+          <!-- Manual Leak Simulation Toggle -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 flex items-center justify-between gap-4">
+            <div>
+              <h3 class="text-sm font-bold text-white">Level 2 Pipe Leak Simulation</h3>
+              <p class="text-xs text-slate-400 mt-1">Toggle leak spray, floor puddle, and outlet flow drop.</p>
+            </div>
+            <button onclick="manualToggleLeak()" id="ov-leak-btn" class="px-5 py-2.5 rounded-xl font-mono-tech text-xs font-bold border border-slate-600 bg-slate-800 text-slate-300 transition">
+              OFF
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-5 flex flex-wrap gap-3">
+          <button onclick="switchTab('simulation')" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition">
+            View Changes on Live Simulation →
+          </button>
+          <button onclick="resetSystem()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs transition">
+            Reset All to Defaults
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: LORAWAN PACKET LOG & MOBILE ALERT PREVIEW          -->
+    <!-- ========================================================= -->
+    <section id="view-logs" class="view-panel space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- LoRaWAN Packet Console -->
+        <div class="lg:col-span-8 glass-card p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <span class="font-mono-tech text-[10px] uppercase tracking-wider text-emerald-400">Live Stream • 915MHz</span>
+              <h2 class="text-lg font-bold text-white">LoRaWAN Packet Log Console</h2>
+            </div>
+            <button onclick="clearLogs()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-300">
+              Clear Log
+            </button>
+          </div>
+
+          <div class="overflow-auto max-h-[420px] border border-slate-800 rounded-xl bg-slate-950/80">
+            <table class="w-full text-left font-mono-tech text-xs">
+              <thead class="sticky top-0 bg-slate-900 text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="px-3 py-2">Time</th>
+                  <th class="px-3 py-2">Type</th>
+                  <th class="px-3 py-2">Payload / Event</th>
+                </tr>
+              </thead>
+              <tbody id="lora-table-body" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Static Smartphone Alert Preview -->
+        <div class="lg:col-span-4 glass-card p-5 flex flex-col items-center">
+          <span class="font-mono-tech text-[10px] uppercase tracking-wider text-sky-400 mb-3 self-start">Mobile Push Alert Preview</span>
+          <div class="w-full max-w-[270px] bg-slate-950 border-4 border-slate-700 rounded-[32px] p-3.5 shadow-2xl">
+            <div class="w-16 h-3 bg-slate-800 rounded-full mx-auto mb-3"></div>
+            <div class="flex justify-between text-[10px] font-mono-tech text-slate-400 mb-3">
+              <span>UPSI-EduGreen 5G</span>
+              <span id="preview-time">12:00</span>
+            </div>
+
+            <div id="preview-alert-card" class="rounded-2xl p-3.5 border border-emerald-500/40 bg-emerald-950/50 text-emerald-100">
+              <div class="text-[10px] font-bold tracking-wider opacity-80 mb-1">🔔 EDUGREEN SMART WATER</div>
+              <h4 id="preview-title" class="text-sm font-extrabold">SYSTEM NORMAL</h4>
+              <p id="preview-msg" class="text-xs opacity-90 mt-1 leading-relaxed">
+                All sensors online. Rooftop tank level and pipe flow rates are balanced.
+              </p>
+              <div id="preview-chip" class="inline-block mt-2.5 px-2 py-1 rounded bg-black/30 border border-emerald-400/30 font-mono-tech text-[10px]">
+                VALVE: OPEN (12V)
+              </div>
+            </div>
+
+            <button onclick="testPushNotification()" class="w-full mt-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">
+              Send Test Alert Popup
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Floating Interactive Smartphone Alert Toast -->
+  <div id="mobile-toast" class="hidden-toast fixed bottom-5 left-5 z-50 w-[290px] bg-slate-950 border-2 border-red-500/70 rounded-3xl p-3.5 shadow-2xl alert-glow">
+    <div class="w-14 h-2.5 bg-slate-800 rounded-full mx-auto mb-2.5"></div>
+    <div class="flex justify-between text-[10px] font-mono-tech text-slate-400 mb-2">
+      <span>UPSI-EduGreen 5G</span>
+      <span id="toast-time">NOW</span>
+    </div>
+    <div class="rounded-2xl bg-gradient-to-br from-red-900/95 to-red-950 border border-red-400/50 p-3">
+      <div class="text-[10px] font-bold text-red-200 tracking-wide mb-1">🔔 EDUGREEN SMART WATER</div>
+      <h4 id="toast-title" class="text-sm font-extrabold text-white">⚠️ CRITICAL ALERT</h4>
+      <p id="toast-msg" class="text-xs text-red-100 mt-1 leading-snug">Anomaly detected.</p>
+      <div id="toast-chip" class="inline-block mt-2 px-2 py-0.5 rounded bg-black/40 border border-red-300/40 font-mono-tech text-[10px] text-red-200">
+        12V VALVE: AUTO-CLOSED
+      </div>
+      <button onclick="dismissToast()" class="w-full mt-2.5 py-1.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-xs font-bold transition">
+        Acknowledge &amp; Dismiss
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. TAB NAVIGATION
+    // =========================================================================
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const viewPanels = document.querySelectorAll('.view-panel');
+
+    function switchTab(tabName) {
+      tabButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tabName));
+      viewPanels.forEach(panel => panel.classList.toggle('active', panel.id === `view-${tabName}`));
+      if (tabName === 'logs') {
+        document.getElementById('alert-badge').classList.add('hidden');
+      }
+    }
+
+    tabButtons.forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // =========================================================================
+    // 2. INTERACTIVE ARCHITECTURE DIAGRAM INSPECTOR
+    // =========================================================================
+    const NODE_INFO = {
+      tank: {
+        badge: 'Waterproof Ultrasonic',
+        pin: 'TRIG/ECHO',
+        title: 'Rooftop Tank & JSN-SR04T',
+        desc: 'Continuously measures the air gap distance from the tank lid down to the water surface to compute real-time water level percentage. Emits a green beam under normal conditions and switches to flashing red when exceeding the overflow limit (default 90%).',
+        spec1: '25 cm – 450 cm',
+        spec2: '≥ 90% Level',
+        spec3: '5V DC'
+      },
+      inlet: {
+        badge: 'Hall-Effect Flow Sensor',
+        pin: 'GPIO-25',
+        title: 'Inlet Flow Sensor (YF-S201)',
+        desc: 'Installed on the main riser pipe supplying the rooftop tank. Generates digital pulse frequency proportional to the incoming water flow rate in liters per minute (L/min).',
+        spec1: '1 – 30 L/min',
+        spec2: 'High flow anomaly',
+        spec3: '5V DC'
+      },
+      outlet: {
+        badge: 'Hall-Effect Flow Sensor',
+        pin: 'GPIO-26',
+        title: 'Outlet Flow Sensor (YF-S201)',
+        desc: 'Monitors water leaving the rooftop tank toward Level 2 and Level 1 dorms. Comparing outlet vs. inlet flow allows the ESP32 to detect sudden pipe joint leaks.',
+        spec1: '1 – 30 L/min',
+        spec2: 'Sharp flow drop',
+        spec3: '5V DC'
+      },
+      valve: {
+        badge: 'Motorized Actuator',
+        pin: 'GPIO-14 Relay',
+        title: '12V Motorized Ball Valve',
+        desc: 'Automatically shuts off the main water supply when the ESP32 detects either a Level 2 pipe leak or a rooftop tank overflow warning. Supports manual override in Tab 3.',
+        spec1: '90° Quarter-Turn',
+        spec2: '~2.2s Auto-Shutoff',
+        spec3: '12V DC'
+      },
+      esp32: {
+        badge: 'Main Controller',
+        pin: 'I2C + SPI',
+        title: 'ESP32 + Mini OLED & LoRa',
+        desc: 'Processes sensor data locally, displays live STAT, LVL, and VLV telemetry on the mini OLED screen, controls the motorized valve, and transmits LoRaWAN packets.',
+        spec1: 'Dual-Core 240MHz',
+        spec2: 'Local OLED UI',
+        spec3: '3.3V / 5V USB'
+      },
+      gateway: {
+        badge: 'Campus Relay Tower',
+        pin: '915 MHz',
+        title: 'LoRaWAN Gateway',
+        desc: 'Receives long-range, low-power wireless telemetry packets from the ESP32 node at Kolej Kediaman UPSI and forwards them via IP/MQTT to the EduGreen IoT Cloud.',
+        spec1: 'Up to 2 km campus',
+        spec2: 'AS923 / 915 MHz',
+        spec3: 'Solar + Battery'
+      },
+      cloud: {
+        badge: 'Cloud Platform',
+        pin: 'MQTT / HTTPS',
+        title: 'UPSI EduGreen IoT Cloud',
+        desc: 'Stores historical water telemetry, monitors alert thresholds, and dispatches instant push notifications to facility managers’ smartphones during leaks or overflows.',
+        spec1: 'Real-Time Broker',
+        spec2: 'Push Alerts',
+        spec3: 'Cloud Hosted'
+      }
+    };
+
+    document.querySelectorAll('.arch-node').forEach(node => {
+      node.addEventListener('click', () => {
+        document.querySelectorAll('.arch-node').forEach(n => n.classList.remove('selected'));
+        node.classList.add('selected');
+        const info = NODE_INFO[node.dataset.node];
+        if (!info) return;
+        document.getElementById('detail-badge').textContent = info.badge;
+        document.getElementById('detail-pin').textContent = info.pin;
+        document.getElementById('detail-title').textContent = info.title;
+        document.getElementById('detail-desc').textContent = info.desc;
+        document.getElementById('detail-spec1').textContent = info.spec1;
+        document.getElementById('detail-spec2').textContent = info.spec2;
+        document.getElementById('detail-spec3').textContent = info.spec3;
+      });
+    });
+
+    // =========================================================================
+    // 3. REAL-TIME SIMULATION STATE & SVG FLOW BEADS
+    // =========================================================================
+    const state = {
+      mode: 'NORMAL',       // NORMAL | LEAK | OVERFLOW
+      phase: 'STEADY',
+      phaseTimer: 0,
+      manualMode: false,
+      level: 58.0,
+      limit: 90,
+      inlet: 18.2,
+      outlet: 18.0,
+      valveOpen: true,
+      leakActive: false,
+      puddleSize: 6,
+      alertSent: false,
+      logTimer: 0
+    };
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const pathInlet = document.getElementById('path-inlet');
+    const pathOutlet = document.getElementById('path-outlet');
+    const pathLora1 = document.getElementById('path-lora-1');
+    const pathLora2 = document.getElementById('path-lora-2');
+
+    function createBeads(containerId, count, color, r = 3.6) {
+      const g = document.getElementById(containerId);
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        const c = document.createElementNS(svgNS, 'circle');
+        c.setAttribute('r', r);
+        c.setAttribute('fill', color);
+        g.appendChild(c);
+        list.push({ el: c, t: i / count });
+      }
+      return list;
+    }
+
+    const beadsIn = createBeads('flow-beads-inlet', 6, '#7dd3fc', 3.6);
+    const beadsOut = createBeads('flow-beads-outlet', 6, '#5eead4', 3.6);
+    const pkts1 = createBeads('lora-packets-1', 3, '#34d399', 4);
+    const pkts2 = createBeads('lora-packets-2', 2, '#38bdf8', 4);
+
+    function logPacket(type, msg) {
+      const tbody = document.getElementById('lora-table-body');
+      const tr = document.createElement('tr');
+      const timeStr = new Date().toTimeString().slice(0, 8);
+      const colorClass = type === 'ALERT' ? 'text-red-400' : type === 'OK' ? 'text-emerald-400' : 'text-sky-400';
+      tr.innerHTML = `
+        <td class="px-3 py-2 text-slate-400 whitespace-nowrap">${timeStr}</td>
+        <td class="px-3 py-2 font-bold ${colorClass}">${type}</td>
+        <td class="px-3 py-2 text-slate-200">${msg}</td>
+      `;
+      tbody.prepend(tr);
+      while (tbody.children.length > 30) tbody.removeChild(tbody.lastChild);
+    }
+
+    function showAlertToast(title, msg, chip) {
+      const now = new Date().toTimeString().slice(0, 5);
+      document.getElementById('toast-time').textContent = now;
+      document.getElementById('toast-title').textContent = title;
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-chip').textContent = chip;
+      const toast = document.getElementById('mobile-toast');
+      toast.classList.remove('hidden-toast');
+      toast.classList.add('show-toast');
+
+      // Update Tab 4 preview phone
+      document.getElementById('preview-time').textContent = now;
+      const card = document.getElementById('preview-alert-card');
+      card.className = 'rounded-2xl p-3.5 border border-red-400/60 bg-gradient-to-br from-red-900/90 to-red-950 text-red-50';
+      document.getElementById('preview-title').textContent = title;
+      document.getElementById('preview-msg').textContent = msg;
+      document.getElementById('preview-chip').textContent = chip;
+      document.getElementById('alert-badge').classList.remove('hidden');
+    }
+
+    function dismissToast() {
+      const toast = document.getElementById('mobile-toast');
+      toast.classList.remove('show-toast');
+      toast.classList.add('hidden-toast');
+    }
+
+    function testPushNotification() {
+      showAlertToast(
+        '🔔 TEST ALERT NOTIFICATION',
+        'EduGreen LoRaWAN Gateway connectivity check passed. Push alerts active.',
+        `VALVE: ${state.valveOpen ? 'OPEN' : 'CLOSED'}`
+      );
+      logPacket('TX', 'Test push alert triggered from Mobile Preview.');
+    }
+
+    // =========================================================================
+    // 4. SCENARIO & MANUAL OVERRIDE CONTROLS
+    // =========================================================================
+    function setScenario(mode) {
+      state.manualMode = false;
+      updateManualUI();
+      state.mode = mode;
+      state.phaseTimer = 0;
+      state.alertSent = false;
+      dismissToast();
+
+      if (mode === 'NORMAL') {
+        state.phase = 'STEADY';
+        state.valveOpen = true;
+        state.leakActive = false;
+        state.puddleSize = 6;
+        if (state.level > 82) state.level = 52;
+        logPacket('OK', 'Scenario set to NORMAL — Balanced flow, valve OPEN.');
+      } else if (mode === 'LEAK') {
+        state.phase = 'LEAK_DETECTING';
+        state.valveOpen = true;
+        state.leakActive = true;
+        state.puddleSize = 8;
+        logPacket('ALERT', 'Pipe leak detected at Level 2! Outlet flow dropping...');
+      } else if (mode === 'OVERFLOW') {
+        state.phase = 'OVERFLOW_RISING';
+        state.valveOpen = true;
+        state.leakActive = false;
+        if (state.level < 65) state.level = 70;
+        logPacket('ALERT', `Rapid tank fill active — approaching ${state.limit}% limit...`);
+      }
+    }
+
+    function resetSystem() {
+      state.manualMode = false;
+      state.mode = 'NORMAL';
+      state.phase = 'STEADY';
+      state.phaseTimer = 0;
+      state.level = 56.0;
+      state.limit = 90;
+      state.inlet = 18.2;
+      state.outlet = 18.0;
+      state.valveOpen = true;
+      state.leakActive = false;
+      state.puddleSize = 6;
+      state.alertSent = false;
+      document.getElementById('ov-limit-slider').value = 90;
+      document.getElementById('ov-level-slider').value = 56;
+      dismissToast();
+
+      const card = document.getElementById('preview-alert-card');
+      card.className = 'rounded-2xl p-3.5 border border-emerald-500/40 bg-emerald-950/50 text-emerald-100';
+      document.getElementById('preview-title').textContent = 'SYSTEM NORMAL';
+      document.getElementById('preview-msg').textContent = 'All sensors online. Rooftop tank level and pipe flow rates are balanced.';
+      document.getElementById('preview-chip').textContent = 'VALVE: OPEN (12V)';
+      document.getElementById('alert-badge').classList.add('hidden');
+
+      updateManualUI();
+      logPacket('OK', 'SYSTEM RESET — Alerts cleared, valve REOPENED.');
+    }
+
+    function toggleManualMode() {
+      state.manualMode = !state.manualMode;
+      updateManualUI();
+      logPacket('TX', `Manual Override mode ${state.manualMode ? 'ENABLED' : 'DISABLED'}.`);
+    }
+
+    function manualToggleValve() {
+      state.manualMode = true;
+      state.valveOpen = !state.valveOpen;
+      state.inlet = state.valveOpen ? 18.2 : 0.0;
+      updateManualUI();
+      logPacket('TX', `Manual override: 12V Valve set to ${state.valveOpen ? 'OPEN' : 'CLOSED'}.`);
+    }
+
+    function manualToggleLeak() {
+      state.manualMode = true;
+      state.leakActive = !state.leakActive;
+      state.mode = state.leakActive ? 'LEAK' : 'NORMAL';
+      state.outlet = state.leakActive ? 5.4 : (state.valveOpen ? 18.0 : 0.0);
+      if (state.leakActive) {
+        showAlertToast(
+          '⚠️ PIPE LEAK DETECTED',
+          'Manual leak triggered at Level 2 pipe joint.',
+          `VALVE: ${state.valveOpen ? 'OPEN' : 'CLOSED'}`
+        );
+      }
+      updateManualUI();
+      logPacket(state.leakActive ? 'ALERT' : 'OK', `Manual leak simulation ${state.leakActive ? 'ON' : 'OFF'}.`);
+    }
+
+    document.getElementById('ov-level-slider').addEventListener('input', (e) => {
+      state.manualMode = true;
+      state.level = parseFloat(e.target.value);
+      if (state.level >= state.limit) {
+        state.mode = 'OVERFLOW';
+        showAlertToast(
+          '🚨 TANK OVERFLOW WARNING',
+          `Rooftop Tank manually set to ${state.level.toFixed(0)}% (≥${state.limit}% limit).`,
+          `VALVE: ${state.valveOpen ? 'OPEN' : 'CLOSED'}`
+        );
+      } else if (!state.leakActive) {
+        state.mode = 'NORMAL';
+      }
+      updateManualUI();
+    });
+
+    document.getElementById('ov-limit-slider').addEventListener('input', (e) => {
+      state.limit = parseInt(e.target.value, 10);
+      document.getElementById('ov-limit-val').textContent = `${state.limit}%`;
+      document.getElementById('hud-limit-lbl').textContent = state.limit;
+      document.getElementById('svg-threshold-lbl').textContent = `${state.limit}%`;
+    });
+
+    function updateManualUI() {
+      const mBtn = document.getElementById('manual-mode-btn');
+      mBtn.textContent = `Manual Override: ${state.manualMode ? 'ON' : 'OFF'}`;
+      mBtn.className = state.manualMode
+        ? 'px-4 py-2 rounded-xl border border-amber-400 bg-amber-500/20 text-amber-300 font-bold text-xs transition'
+        : 'px-4 py-2 rounded-xl border border-sky-400/50 bg-sky-500/20 text-sky-300 font-bold text-xs transition';
+
+      const vBtn = document.getElementById('ov-valve-btn');
+      vBtn.textContent = state.valveOpen ? 'OPEN' : 'CLOSED';
+      vBtn.className = state.valveOpen
+        ? 'px-5 py-2.5 rounded-xl font-mono-tech text-xs font-bold border border-emerald-500/50 bg-emerald-500/20 text-emerald-300 transition'
+        : 'px-5 py-2.5 rounded-xl font-mono-tech text-xs font-bold border border-red-500/50 bg-red-500/20 text-red-300 transition';
+
+      const lBtn = document.getElementById('ov-leak-btn');
+      lBtn.textContent = state.leakActive ? 'ON' : 'OFF';
+      lBtn.className = state.leakActive
+        ? 'px-5 py-2.5 rounded-xl font-mono-tech text-xs font-bold border border-amber-500/60 bg-amber-500/25 text-amber-200 transition'
+        : 'px-5 py-2.5 rounded-xl font-mono-tech text-xs font-bold border border-slate-600 bg-slate-800 text-slate-300 transition';
+
+      document.getElementById('ov-level-val').textContent = `${Math.round(state.level)}%`;
+      document.getElementById('ov-level-slider').value = Math.round(state.level);
+      document.getElementById('ov-limit-val').textContent = `${state.limit}%`;
+    }
+
+    function clearLogs() {
+      document.getElementById('lora-table-body').innerHTML = '';
+    }
+
+    // =========================================================================
+    // 5. ANIMATION LOOP (60 FPS)
+    // =========================================================================
+    let lastTime = performance.now();
+
+    function moveBeads(list, pathEl, speed, dt, visible = true, color = null) {
+      const len = pathEl.getTotalLength();
+      for (const b of list) {
+        b.t = (b.t + dt * speed) % 1;
+        const pt = pathEl.getPointAtLength(b.t * len);
+        b.el.setAttribute('cx', pt.x);
+        b.el.setAttribute('cy', pt.y);
+        b.el.style.display = visible ? 'block' : 'none';
+        if (color) b.el.setAttribute('fill', color);
+      }
+    }
+
+    function tick(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      state.phaseTimer += dt;
+      state.logTimer += dt;
+
+      if (!state.manualMode) {
+        if (state.mode === 'NORMAL') {
+          state.valveOpen = true;
+          state.leakActive = false;
+          state.level = Math.min(76, state.level + dt * 1.1);
+          const jitter = Math.sin(now / 450) * 0.15;
+          state.inlet = 18.2 + jitter;
+          state.outlet = 18.0 + jitter * 0.9;
+        } else if (state.mode === 'LEAK') {
+          if (state.phase === 'LEAK_DETECTING') {
+            state.inlet = 18.4;
+            state.outlet += (5.4 - state.outlet) * dt * 4;
+            state.puddleSize = Math.min(34, state.puddleSize + dt * 10);
+            state.level = Math.max(35, state.level - dt * 0.7);
+            if (state.phaseTimer >= 2.2) {
+              state.phase = 'LEAK_ISOLATED';
+              state.valveOpen = false;
+              logPacket('ALERT', 'ESP32 AUTO-CLOSED 12V Motorized Ball Valve!');
+              if (!state.alertSent) {
+                state.alertSent = true;
+                showAlertToast(
+                  '⚠️ PIPE LEAK DETECTED',
+                  'Kolej Kediaman UPSI (Lvl 2): Outlet dropped to 5.4 L/min vs Inlet 18.4 L/min. Shutoff activated.',
+                  '12V VALVE: AUTO-CLOSED'
+                );
+              }
+            }
+          } else {
+            state.inlet += (0 - state.inlet) * dt * 4;
+            state.outlet += (0 - state.outlet) * dt * 4;
+          }
+        } else if (state.mode === 'OVERFLOW') {
+          if (state.phase === 'OVERFLOW_RISING') {
+            state.inlet = 24.5;
+            state.outlet = 4.0;
+            state.level = Math.min(95, state.level + dt * 9);
+            if (state.level >= state.limit + 2) {
+              state.phase = 'OVERFLOW_ISOLATED';
+              state.valveOpen = false;
+              logPacket('ALERT', `JSN-SR04T > ${state.limit}%! Emergency Valve Shutoff.`);
+              if (!state.alertSent) {
+                state.alertSent = true;
+                showAlertToast(
+                  '🚨 TANK OVERFLOW WARNING',
+                  `Rooftop Tank reached ${state.level.toFixed(1)}% (>${state.limit}% limit). Emergency shutoff triggered.`,
+                  '12V VALVE: AUTO-CLOSED'
+                );
+              }
+            }
+          } else {
+            state.inlet += (0 - state.inlet) * dt * 4;
+            state.outlet += (2.5 - state.outlet) * dt * 2;
+          }
+        }
+      } else {
+        state.inlet = state.valveOpen ? 18.2 : 0.0;
+        state.outlet = state.leakActive ? 5.4 : (state.valveOpen ? 18.0 : 0.0);
+        if (state.leakActive) state.puddleSize = Math.min(34, state.puddleSize + dt * 8);
+      }
+
+      if (state.logTimer >= 4.5 && state.mode === 'NORMAL') {
+        state.logTimer = 0;
+        logPacket('TX', `Lvl ${state.level.toFixed(1)}%, In ${state.inlet.toFixed(1)} L/min, Out ${state.outlet.toFixed(1)} L/min`);
+      }
+
+      // Update SVG Tank Water
+      const tankMaxH = 114;
+      const fillH = Math.max(4, (state.level / 100) * tankMaxH);
+      const fillY = 144 - fillH;
+      const waterEl = document.getElementById('svg-water-fill');
+      waterEl.setAttribute('y', fillY);
+      waterEl.setAttribute('height', fillH);
+      const isDangerLevel = state.level >= state.limit;
+      waterEl.setAttribute('fill', isDangerLevel ? '#ef4444' : '#0ea5e9');
+      document.getElementById('svg-tank-pct').textContent = `${Math.round(state.level)}%`;
+
+      // Update Threshold Line position
+      const threshY = 144 - (state.limit / 100) * tankMaxH;
+      document.getElementById('svg-threshold-line').setAttribute('y1', threshY);
+      document.getElementById('svg-threshold-line').setAttribute('y2', threshY);
+      document.getElementById('svg-threshold-lbl').setAttribute('y', threshY + 3);
+
+      // Update Ultrasonic Beam
+      const beam = document.getElementById('svg-us-beam');
+      beam.setAttribute('points', `48,20 64,20 76,${fillY} 36,${fillY}`);
+      beam.setAttribute('fill', isDangerLevel ? '#ef4444' : '#10b981');
+
+      // Update Valve SVG
+      document.getElementById('svg-valve-led').setAttribute('fill', state.valveOpen ? '#10b981' : '#ef4444');
+      document.getElementById('svg-valve-lever').setAttribute('transform', `rotate(${state.valveOpen ? 0 : 90} 18 15)`);
+      const vLbl = document.getElementById('svg-valve-lbl');
+      vLbl.textContent = state.valveOpen ? 'OPEN' : 'CLOSED';
+      vLbl.setAttribute('fill', state.valveOpen ? '#34d399' : '#f87171');
+
+      // Update Sensor Labels on SVG
+      document.getElementById('svg-inlet-lbl').textContent = `${state.inlet.toFixed(1)} L/m`;
+      document.getElementById('svg-outlet-lbl').textContent = `${state.outlet.toFixed(1)} L/m`;
+
+      // Leak Group Visibility
+      document.getElementById('svg-leak-group').style.display = state.leakActive ? 'block' : 'none';
+      document.getElementById('svg-puddle').setAttribute('rx', state.puddleSize);
+
+      // ESP32 OLED Screen
+      const isAlert = state.mode !== 'NORMAL';
+      document.getElementById('oled-stat').textContent = `STAT: ${state.mode}`;
+      document.getElementById('oled-stat').setAttribute('fill', isAlert ? '#f87171' : '#34d399');
+      document.getElementById('oled-lvl').textContent = `LVL : ${state.level.toFixed(1)}%`;
+      document.getElementById('oled-vlv').textContent = `VLV : ${state.valveOpen ? 'OPEN' : 'CLOSED'}`;
+      document.getElementById('svg-esp-led').setAttribute('fill', isAlert ? '#ef4444' : '#10b981');
+      document.getElementById('svg-gw-beacon').setAttribute('fill', isAlert ? '#f59e0b' : '#38bdf8');
+
+      // Move animated beads & wireless packets
+      moveBeads(beadsIn, pathInlet, state.inlet * 0.022, dt, state.inlet > 0.3);
+      moveBeads(beadsOut, pathOutlet, state.outlet * 0.022, dt, state.outlet > 0.3);
+      moveBeads(pkts1, pathLora1, isAlert ? 0.85 : 0.4, dt, true, isAlert ? '#f87171' : '#34d399');
+      moveBeads(pkts2, pathLora2, isAlert ? 0.85 : 0.4, dt, true, isAlert ? '#fbbf24' : '#38bdf8');
+
+      // Update Right HUD Telemetry
+      document.getElementById('hud-level').textContent = state.level.toFixed(1);
+      const distCm = Math.max(4, Math.round((100 - state.level) * 1.8));
+      document.getElementById('hud-dist').textContent = `Dist: ${distCm} cm`;
+      const bar = document.getElementById('hud-bar');
+      bar.style.width = `${state.level.toFixed(1)}%`;
+      bar.className = isDangerLevel
+        ? 'h-full bg-gradient-to-r from-orange-500 to-red-500 rounded-full transition-all duration-150'
+        : 'h-full bg-gradient-to-r from-sky-500 to-cyan-300 rounded-full transition-all duration-150';
+
+      document.getElementById('hud-inlet').textContent = state.inlet.toFixed(1);
+      document.getElementById('hud-outlet').textContent = state.outlet.toFixed(1);
+      const hudValvePill = document.getElementById('hud-valve-pill');
+      hudValvePill.textContent = state.valveOpen ? 'OPEN' : 'CLOSED';
+      hudValvePill.className = state.valveOpen
+        ? 'px-3 py-1 rounded-full font-mono-tech text-xs font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-400'
+        : 'px-3 py-1 rounded-full font-mono-tech text-xs font-bold bg-red-500/20 border border-red-500/50 text-red-300';
+      document.getElementById('hud-valve-sub').textContent = state.valveOpen ? 'Main Supply Active' : 'Auto-Shutoff Engaged';
+
+      const banner = document.getElementById('sim-status-banner');
+      if (state.mode === 'NORMAL') {
+        banner.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl border border-emerald-500/40 bg-emerald-950/60 text-emerald-300 text-xs font-mono-tech font-bold';
+        document.getElementById('sim-status-icon').textContent = '✅';
+        document.getElementById('sim-status-text').textContent = 'NORMAL';
+      } else if (state.mode === 'LEAK') {
+        banner.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl border border-red-500/70 bg-red-950/80 text-red-200 text-xs font-mono-tech font-bold alert-glow';
+        document.getElementById('sim-status-icon').textContent = '💧';
+        document.getElementById('sim-status-text').textContent = 'LEAK DETECTED';
+      } else {
+        banner.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl border border-red-500/70 bg-red-950/80 text-red-200 text-xs font-mono-tech font-bold alert-glow';
+        document.getElementById('sim-status-icon').textContent = '🚨';
+        document.getElementById('sim-status-text').textContent = isDangerLevel ? 'OVERFLOW WARNING' : 'HIGH LEVEL ALERT';
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    // Initialize logs and start loop
+    logPacket('OK', 'ESP32 LoRa Node initialized (Kolej Kediaman UPSI).');
+    logPacket('OK', 'LoRaWAN Gateway linked → EduGreen IoT Cloud.');
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
