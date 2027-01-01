@@ -1,0 +1,2409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kolej Kediaman UPSI - EduGreen | IoT Water Leak & Tank Overflow 3D Simulation</title>
+
+  <style>
+    :root {
+      --bg-hud: rgba(11, 22, 34, 0.84);
+      --border-hud: rgba(56, 189, 248, 0.28);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent-green: #10b981;
+      --accent-blue: #38bdf8;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background: #cfe5f5;
+      color: var(--text-main);
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* 3D Floating Component Labels */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .pin-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(10, 20, 32, 0.86);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #e2e8f0;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+      transition: opacity 0.2s ease, border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .pin-label::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -6px;
+      transform: translateX(-50%);
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid rgba(10, 20, 32, 0.86);
+    }
+
+    .pin-label .pin-sub {
+      display: block;
+      font-size: 9.5px;
+      font-weight: 500;
+      color: #38bdf8;
+      font-family: var(--font-mono);
+    }
+
+    .pin-label.alert {
+      border-color: rgba(239, 68, 68, 0.9);
+      background: rgba(69, 10, 10, 0.9);
+      color: #fecaca;
+    }
+
+    .pin-label.alert .pin-sub {
+      color: #fca5a5;
+    }
+
+    .pin-label.hidden-label {
+      opacity: 0 !important;
+      pointer-events: none;
+    }
+
+    /* Top-Left Header Brand Card */
+    .header-card {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      background: var(--bg-hud);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-hud);
+      border-radius: 14px;
+      padding: 12px 16px;
+      max-width: 420px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #059669, #0284c7);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+      animation: pulseDot 1.4s infinite ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+    }
+
+    .header-card h1 {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #f8fafc;
+    }
+
+    .header-card p {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Bottom-Left Camera & View Toolbar */
+    .cam-toolbar {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--bg-hud);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-hud);
+      border-radius: 12px;
+      padding: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .cam-btn {
+      background: rgba(30, 41, 59, 0.85);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .cam-btn:hover {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.6);
+      color: #fff;
+    }
+
+    .cam-btn.active {
+      background: rgba(14, 165, 233, 0.28);
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    /* Right-Side HUD Telemetry & Control Panel */
+    .hud-panel {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      bottom: 16px;
+      width: 345px;
+      z-index: 10;
+      background: var(--bg-hud);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-hud);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.34);
+    }
+
+    .hud-panel::-webkit-scrollbar {
+      width: 5px;
+    }
+    .hud-panel::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 4px;
+    }
+
+    .section-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* System Status Banner */
+    .status-banner {
+      border-radius: 12px;
+      padding: 11px 13px;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      background: rgba(6, 78, 59, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: all 0.3s ease;
+    }
+
+    .status-banner.leak,
+    .status-banner.overflow {
+      border-color: rgba(239, 68, 68, 0.75);
+      background: rgba(127, 29, 29, 0.62);
+      animation: alertFlash 1.1s infinite alternate;
+    }
+
+    @keyframes alertFlash {
+      from { box-shadow: 0 0 0 rgba(239, 68, 68, 0.2); }
+      to { box-shadow: 0 0 18px rgba(239, 68, 68, 0.45); }
+    }
+
+    .status-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #cbd5e1;
+    }
+
+    .status-value {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #34d399;
+    }
+
+    .status-banner.leak .status-value,
+    .status-banner.overflow .status-value {
+      color: #fecaca;
+    }
+
+    .status-icon {
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    /* Telemetry Cards */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .tele-card {
+      background: rgba(15, 23, 42, 0.68);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 11px;
+      padding: 10px 11px;
+    }
+
+    .tele-card.wide {
+      grid-column: span 2;
+    }
+
+    .tele-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+
+    .tele-sensor {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .tele-num {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .tele-unit {
+      font-size: 11px;
+      font-weight: 500;
+      color: #94a3b8;
+    }
+
+    /* Tank Progress Bar */
+    .tank-bar-bg {
+      margin-top: 7px;
+      width: 100%;
+      height: 9px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.95);
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      position: relative;
+    }
+
+    .tank-bar-fill {
+      height: 100%;
+      width: 58%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+      transition: width 0.18s linear, background 0.3s ease;
+    }
+
+    .tank-bar-fill.danger {
+      background: linear-gradient(90deg, #f97316, #ef4444);
+    }
+
+    .tank-sub {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 5px;
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      color: #94a3b8;
+    }
+
+    /* Valve Pill */
+    .valve-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 2px;
+    }
+
+    .valve-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      color: #34d399;
+      transition: all 0.25s ease;
+    }
+
+    .valve-badge.closed {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.6);
+      color: #f87171;
+    }
+
+    .valve-led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 9px #10b981;
+    }
+
+    .valve-badge.closed .valve-led {
+      background: #ef4444;
+      box-shadow: 0 0 9px #ef4444;
+    }
+
+    /* Interactive Test Buttons */
+    .btn-stack {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+
+    .ctrl-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 41, 59, 0.8);
+      color: #f1f5f9;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-align: left;
+    }
+
+    .ctrl-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.12);
+    }
+
+    .ctrl-btn:active {
+      transform: translateY(0);
+    }
+
+    .ctrl-btn.normal {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: linear-gradient(135deg, rgba(6, 95, 70, 0.6), rgba(15, 23, 42, 0.85));
+    }
+
+    .ctrl-btn.leak {
+      border-color: rgba(245, 158, 11, 0.5);
+      background: linear-gradient(135deg, rgba(146, 64, 14, 0.55), rgba(15, 23, 42, 0.85));
+    }
+
+    .ctrl-btn.overflow {
+      border-color: rgba(239, 68, 68, 0.5);
+      background: linear-gradient(135deg, rgba(153, 27, 27, 0.58), rgba(15, 23, 42, 0.85));
+    }
+
+    .ctrl-btn.reset {
+      border-color: rgba(56, 189, 248, 0.4);
+      background: rgba(15, 23, 42, 0.85);
+    }
+
+    .ctrl-btn.is-active {
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
+    }
+
+    .ctrl-sub {
+      display: block;
+      font-size: 10px;
+      font-weight: 400;
+      color: #cbd5e1;
+      margin-top: 1px;
+    }
+
+    .ctrl-tag {
+      font-size: 16px;
+    }
+
+    /* LoRaWAN Telemetry Log */
+    .log-box {
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      line-height: 1.45;
+      color: #94a3b8;
+      max-height: 102px;
+      overflow-y: auto;
+    }
+
+    .log-entry {
+      margin-bottom: 3px;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.12);
+      padding-bottom: 2px;
+    }
+
+    .log-entry:last-child {
+      margin-bottom: 0;
+      border-bottom: none;
+    }
+
+    .log-entry.warn {
+      color: #fca5a5;
+    }
+
+    .log-entry.ok {
+      color: #6ee7b7;
+    }
+
+    .hint-footer {
+      font-size: 10.5px;
+      color: #64748b;
+      text-align: center;
+      margin-top: auto;
+      padding-top: 4px;
+    }
+
+    /* Mobile Phone Alert Popup */
+    .phone-popup {
+      position: fixed;
+      left: 20px;
+      bottom: 72px;
+      width: 280px;
+      z-index: 20;
+      background: #0f172a;
+      border: 3px solid #334155;
+      border-radius: 28px;
+      padding: 12px 13px 15px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      transform: translateY(140%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+
+    .phone-popup.visible {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .phone-notch {
+      width: 82px;
+      height: 14px;
+      background: #020617;
+      border-radius: 999px;
+      margin: 0 auto 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .phone-cam {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #1e293b;
+    }
+
+    .phone-status-bar {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      margin-bottom: 8px;
+      padding: 0 2px;
+    }
+
+    .phone-notif {
+      background: linear-gradient(145deg, rgba(127, 29, 29, 0.92), rgba(69, 10, 10, 0.95));
+      border: 1px solid rgba(248, 113, 113, 0.6);
+      border-radius: 16px;
+      padding: 11px;
+      color: #fef2f2;
+    }
+
+    .phone-app-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #fecaca;
+      margin-bottom: 6px;
+    }
+
+    .phone-notif h4 {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 4px;
+      color: #fff;
+    }
+
+    .phone-notif p {
+      font-size: 11px;
+      line-height: 1.4;
+      color: #fee2e2;
+      margin-bottom: 8px;
+    }
+
+    .phone-action-chip {
+      display: inline-block;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(252, 165, 165, 0.4);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #fca5a5;
+      margin-bottom: 9px;
+    }
+
+    .phone-dismiss-btn {
+      width: 100%;
+      padding: 7px;
+      border: none;
+      border-radius: 10px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .phone-dismiss-btn:hover {
+      background: #dc2626;
+    }
+
+    @media (max-width: 900px) {
+      .hud-panel {
+        width: 290px;
+        padding: 12px;
+      }
+      .header-card {
+        max-width: 300px;
+      }
+      .phone-popup {
+        width: 245px;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
+
+  <!-- Top-Left Header -->
+  <div class="header-card">
+    <div class="brand-row">
+      <span class="brand-badge">UPSI • EduGreen</span>
+      <span class="live-pill"><span class="live-dot"></span> LoRaWAN 915MHz</span>
+    </div>
+    <h1>Kolej Kediaman UPSI – IoT Water Monitoring</h1>
+    <p>3D Cutaway Simulation: Pipe Leak Detection &amp; Rooftop Tank Overflow Prevention</p>
+  </div>
+
+  <!-- Bottom-Left Camera Controls -->
+  <div class="cam-toolbar">
+    <button class="cam-btn active" data-cam="overview">Overview</button>
+    <button class="cam-btn" data-cam="tank">Rooftop Tank</button>
+    <button class="cam-btn" data-cam="pipes">Pipes &amp; Valve</button>
+    <button class="cam-btn" data-cam="iot">ESP32 &amp; LoRa</button>
+    <button class="cam-btn active" id="toggle-labels-btn">Labels: ON</button>
+  </div>
+
+  <!-- Mobile Phone Alert Popup -->
+  <div class="phone-popup" id="phone-popup">
+    <div class="phone-notch"><span class="phone-cam"></span></div>
+    <div class="phone-status-bar">
+      <span>UPSI-EduGreen 5G</span>
+      <span id="phone-time">21:32</span>
+    </div>
+    <div class="phone-notif">
+      <div class="phone-app-row">
+        <span>🔔 EDUGREEN SMART WATER</span>
+        <span>NOW</span>
+      </div>
+      <h4 id="phone-title">⚠️ CRITICAL ALERT</h4>
+      <p id="phone-msg">Anomaly detected in Kolej Kediaman water system.</p>
+      <div class="phone-action-chip" id="phone-chip">VALVE: AUTO-CLOSED (12V)</div>
+      <button class="phone-dismiss-btn" id="phone-dismiss">Acknowledge Alert</button>
+    </div>
+  </div>
+
+  <!-- Right-Side Telemetry & Control HUD -->
+  <aside class="hud-panel">
+    <div class="section-title">
+      <span>System Telemetry</span>
+      <span id="sim-clock" style="font-family: var(--font-mono); color: #38bdf8;">SYNC OK</span>
+    </div>
+
+    <div class="status-banner" id="status-banner">
+      <div>
+        <div class="status-label">System Status</div>
+        <div class="status-value" id="system-status-text">NORMAL</div>
+      </div>
+      <div class="status-icon" id="status-icon">✅</div>
+    </div>
+
+    <div class="telemetry-grid">
+      <div class="tele-card wide">
+        <div class="tele-head">
+          <span>Rooftop Tank Water Level</span>
+          <span class="tele-sensor">JSN-SR04T</span>
+        </div>
+        <div class="tele-num">
+          <span id="val-level">58.0</span><span class="tele-unit">%</span>
+        </div>
+        <div class="tank-bar-bg">
+          <div class="tank-bar-fill" id="tank-bar"></div>
+        </div>
+        <div class="tank-sub">
+          <span id="val-distance">Dist: 76 cm</span>
+          <span>Overflow Limit: 90%</span>
+        </div>
+      </div>
+
+      <div class="tele-card">
+        <div class="tele-head">
+          <span>Inlet Flow</span>
+          <span class="tele-sensor">YF-S201</span>
+        </div>
+        <div class="tele-num">
+          <span id="val-inlet">18.2</span><span class="tele-unit">L/min</span>
+        </div>
+      </div>
+
+      <div class="tele-card">
+        <div class="tele-head">
+          <span>Outlet Flow</span>
+          <span class="tele-sensor">YF-S201</span>
+        </div>
+        <div class="tele-num">
+          <span id="val-outlet">18.0</span><span class="tele-unit">L/min</span>
+        </div>
+      </div>
+
+      <div class="tele-card wide">
+        <div class="tele-head">
+          <span>12V Motorized Ball Valve</span>
+          <span class="tele-sensor">ESP32 GPIO-14</span>
+        </div>
+        <div class="valve-row">
+          <span style="font-size: 11.5px; color: #cbd5e1;" id="valve-sub-text">Main Supply Active</span>
+          <span class="valve-badge" id="valve-badge">
+            <span class="valve-led"></span>
+            <span id="val-valve">OPEN</span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-top: 2px;">
+      <span>Simulation Scenarios</span>
+    </div>
+
+    <div class="btn-stack">
+      <button class="ctrl-btn normal is-active" id="btn-normal">
+        <div>
+          1. Normal Operation
+          <span class="ctrl-sub">Smooth tank fill, balanced inlet/outlet, valve open</span>
+        </div>
+        <span class="ctrl-tag">💧</span>
+      </button>
+
+      <button class="ctrl-btn leak" id="btn-leak">
+        <div>
+          2. Simulate Pipe Leak
+          <span class="ctrl-sub">Outlet flow drops, joint spray, auto-close &amp; alert</span>
+        </div>
+        <span class="ctrl-tag">🔧</span>
+      </button>
+
+      <button class="ctrl-btn overflow" id="btn-overflow">
+        <div>
+          3. Simulate Tank Overflow
+          <span class="ctrl-sub">Level &gt; 90%, red ultrasonic, auto-shutoff &amp; alert</span>
+        </div>
+        <span class="ctrl-tag">🚨</span>
+      </button>
+
+      <button class="ctrl-btn reset" id="btn-reset">
+        <div>
+          4. Reset System
+          <span class="ctrl-sub">Clear alerts, repair pipe, reopen motorized valve</span>
+        </div>
+        <span class="ctrl-tag">🔄</span>
+      </button>
+    </div>
+
+    <div class="section-title">
+      <span>LoRaWAN Packet Stream</span>
+    </div>
+    <div class="log-box" id="lora-log"></div>
+
+    <div class="hint-footer">
+      Drag to Rotate • Scroll to Zoom • Right-Drag to Pan
+    </div>
+  </aside>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. SCENE, CAMERA, RENDERER & CONTROLS
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xcde4f5);
+    scene.fog = new THREE.FogExp2(0xcde4f5, 0.012);
+
+    const camera = new THREE.PerspectiveCamera(
+      46,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      160
+    );
+    camera.position.set(12.5, 9.5, 16.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(1.2, 5.2, 0.2);
+    controls.minDistance = 5;
+    controls.maxDistance = 42;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
+
+    // Camera transition state
+    let camTransition = null;
+    controls.addEventListener('start', () => {
+      camTransition = null; // Release transition immediately if user drags
+    });
+
+    const CAMERA_PRESETS = {
+      overview: { pos: new THREE.Vector3(12.5, 9.5, 16.5), target: new THREE.Vector3(1.2, 5.2, 0.2) },
+      tank:     { pos: new THREE.Vector3(4.2, 12.6, 5.8),  target: new THREE.Vector3(0.0, 10.2, 0.0) },
+      pipes:    { pos: new THREE.Vector3(6.8, 5.0, 7.2),   target: new THREE.Vector3(2.2, 3.8, 1.2) },
+      iot:      { pos: new THREE.Vector3(9.0, 7.5, 11.2),  target: new THREE.Vector3(5.2, 6.2, 0.4) }
+    };
+
+    function goToPreset(key) {
+      const p = CAMERA_PRESETS[key];
+      if (!p) return;
+      camTransition = {
+        startPos: camera.position.clone(),
+        startTarget: controls.target.clone(),
+        endPos: p.pos.clone(),
+        endTarget: p.target.clone(),
+        t: 0
+      };
+    }
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0xeef8ff, 0x4b634e, 0.95);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff8eb, 1.65);
+    sunLight.position.set(16, 24, 14);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 65;
+    sunLight.shadow.camera.left = -16;
+    sunLight.shadow.camera.right = 16;
+    sunLight.shadow.camera.top = 18;
+    sunLight.shadow.camera.bottom = -12;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
+    fillLight.position.set(-14, 10, -10);
+    scene.add(fillLight);
+
+    // =========================================================================
+    // 2. PROCEDURAL CANVAS TEXTURES (NO EXTERNAL ASSETS)
+    // =========================================================================
+    function createSignTexture(title, subtitle, bg = '#064e3b', accent = '#34d399') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 54px Inter, Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, canvas.width / 2, 112);
+
+      ctx.fillStyle = accent;
+      ctx.font = '600 32px Inter, Segoe UI, sans-serif';
+      ctx.fillText(subtitle, canvas.width / 2, 178);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createOledTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return { canvas, ctx, tex };
+    }
+
+    function createCloudLabelTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(12, 16, 488, 96, 24);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 34px Inter, Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('UPSI EduGreen IoT Cloud', 256, 62);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '600 22px monospace';
+      ctx.fillText('MQTT / LoRaWAN Dashboard', 256, 94);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // =========================================================================
+    // 3. CAMPUS ENVIRONMENT & BUILDING CUTAWAY MODEL
+    // =========================================================================
+    function buildEnvironment() {
+      const env = new THREE.Group();
+
+      // Grass Campus Lawn
+      const lawn = new THREE.Mesh(
+        new THREE.CylinderGeometry(36, 36, 0.4, 64),
+        new THREE.MeshStandardMaterial({ color: 0x6ea862, roughness: 0.92 })
+      );
+      lawn.position.y = -0.2;
+      lawn.receiveShadow = true;
+      env.add(lawn);
+
+      // Concrete Courtyard Pad under building & tower
+      const pad = new THREE.Mesh(
+        new THREE.BoxGeometry(19.5, 0.14, 11.5),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 })
+      );
+      pad.position.set(1.8, 0.05, 0.5);
+      pad.receiveShadow = true;
+      env.add(pad);
+
+      // Paved Walkway
+      const walk = new THREE.Mesh(
+        new THREE.BoxGeometry(22, 0.06, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 })
+      );
+      walk.position.set(1.5, 0.04, 4.7);
+      walk.receiveShadow = true;
+      env.add(walk);
+
+      // EduGreen Stylized Trees
+      function makeTree(x, z, scale = 1) {
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14 * scale, 0.2 * scale, 1.4 * scale, 10),
+          new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 })
+        );
+        trunk.position.y = 0.7 * scale;
+        trunk.castShadow = true;
+        tree.add(trunk);
+
+        const crownMat = new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.8 });
+        const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95 * scale, 1), crownMat);
+        c1.position.y = 1.9 * scale;
+        c1.castShadow = true;
+        tree.add(c1);
+
+        const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7 * scale, 1), crownMat);
+        c2.position.set(0.45 * scale, 2.35 * scale, 0.2 * scale);
+        c2.castShadow = true;
+        tree.add(c2);
+
+        tree.position.set(x, 0, z);
+        return tree;
+      }
+
+      env.add(makeTree(-7.6, 3.2, 1.15));
+      env.add(makeTree(-7.4, -3.5, 1.0));
+      env.add(makeTree(10.6, 3.0, 1.2));
+      env.add(makeTree(10.8, -4.0, 0.95));
+
+      // Campus Front Signboard
+      const signGroup = new THREE.Group();
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
+      const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.5, 10), postMat);
+      postL.position.set(-1.1, 0.75, 0);
+      const postR = postL.clone();
+      postR.position.x = 1.1;
+      signGroup.add(postL, postR);
+
+      const boardTex = createSignTexture('KOLEJ KEDIAMAN UPSI', 'EDUGREEN SMART HOSTEL', '#064e3b', '#34d399');
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 0.75, 0.1),
+        [
+          postMat, postMat, postMat, postMat,
+          new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.35 }),
+          postMat
+        ]
+      );
+      board.position.set(0, 1.15, 0);
+      board.castShadow = true;
+      signGroup.add(board);
+      signGroup.position.set(-3.2, 0.08, 4.2);
+      signGroup.rotation.y = 0.22;
+      env.add(signGroup);
+
+      scene.add(env);
+    }
+
+    function buildResidentialBuilding() {
+      const bld = new THREE.Group();
+
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.78 });
+      const slabMat = new THREE.MeshStandardMaterial({ color: 0xdbe3ec, roughness: 0.82 });
+      const accentGreenMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.55 });
+      const tealMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.5 });
+      const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.25 });
+
+      const floorHeight = 2.8;
+      const bWidth = 8.0; // X: -5.5 to +2.5 (center -1.5)
+      const bDepth = 5.0; // Z: -2.5 to +2.5 (center 0)
+      const centerX = -1.5;
+
+      // 4 Horizontal Floor/Roof Slabs (Y = 0.15, 2.8, 5.6, 8.4)
+      for (let i = 0; i < 4; i++) {
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(bWidth, 0.22, bDepth), slabMat);
+        slab.position.set(centerX, i * floorHeight + 0.11, 0);
+        slab.castShadow = true;
+        slab.receiveShadow = true;
+        bld.add(slab);
+
+        // Front cutaway edge accent strip
+        const strip = new THREE.Mesh(
+          new THREE.BoxGeometry(bWidth + 0.04, 0.24, 0.1),
+          i === 3 ? accentGreenMat : darkTrimMat
+        );
+        strip.position.set(centerX, i * floorHeight + 0.11, bDepth / 2);
+        bld.add(strip);
+      }
+
+      // Solid Back Wall (Z = -2.42)
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(bWidth, 8.4, 0.18), wallMat);
+      backWall.position.set(centerX, 4.2, -bDepth / 2 + 0.09);
+      backWall.castShadow = true;
+      backWall.receiveShadow = true;
+      bld.add(backWall);
+
+      // Solid Left Wall (X = -5.41) with windows
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 8.4, bDepth), wallMat);
+      leftWall.position.set(-5.41, 4.2, 0);
+      leftWall.castShadow = true;
+      leftWall.receiveShadow = true;
+      bld.add(leftWall);
+
+      // Green architectural pillar on far-left & right-back corner
+      const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 8.65, 0.35), accentGreenMat);
+      pillarL.position.set(-5.42, 4.32, bDepth / 2 - 0.1);
+      pillarL.castShadow = true;
+      bld.add(pillarL);
+
+      const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 8.65, 0.32), accentGreenMat);
+      pillarR.position.set(2.4, 4.32, bDepth / 2 - 0.15);
+      pillarR.castShadow = true;
+      bld.add(pillarR);
+
+      // Interior Partition Walls (creating 2 zones per floor: Dorm Room left, Utility/Bathroom Corridor right)
+      for (let f = 0; f < 3; f++) {
+        const baseY = f * floorHeight + 0.22;
+        const partWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, floorHeight - 0.22, bDepth - 0.4), wallMat);
+        partWall.position.set(-1.6, baseY + (floorHeight - 0.22) / 2, -0.15);
+        partWall.castShadow = true;
+        partWall.receiveShadow = true;
+        bld.add(partWall);
+
+        // Interior Doorway frame visual
+        const door = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, 1.95, 0.85),
+          new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 })
+        );
+        door.position.set(-1.6, baseY + 0.98, 1.0);
+        bld.add(door);
+
+        // Back-wall Window panels
+        for (const wx of [-3.6, 0.2]) {
+          const winFrame = new THREE.Mesh(
+            new THREE.BoxGeometry(1.4, 1.1, 0.08),
+            new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.65 })
+          );
+          winFrame.position.set(wx, baseY + 1.45, -2.31);
+          bld.add(winFrame);
+        }
+      }
+
+      // Dorm Room Furniture (Level 1 & Level 2) + Ground Floor Utility Pump/Meter Room
+      function addDormFurniture(baseY) {
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0xb48458, roughness: 0.7 });
+        const sheetMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.8 });
+        const pillowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+
+        // Bed
+        const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.35, 0.95), woodMat);
+        bedFrame.position.set(-4.2, baseY + 0.25, -1.65);
+        bedFrame.castShadow = true;
+        const mattress = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.16, 0.88), sheetMat);
+        mattress.position.set(-4.2, baseY + 0.5, -1.65);
+        const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.55), pillowMat);
+        pillow.position.set(-4.85, baseY + 0.62, -1.65);
+        bld.add(bedFrame, mattress, pillow);
+
+        // Study Desk
+        const desk = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.65), woodMat);
+        desk.position.set(-2.6, baseY + 0.72, -1.85);
+        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.55), darkTrimMat);
+        legL.position.set(-3.08, baseY + 0.36, -1.85);
+        const legR = legL.clone();
+        legR.position.x = -2.12;
+        bld.add(desk, legL, legR);
+
+        // Bathroom/Sink Counter on Right Zone (close to distribution riser)
+        const counter = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.78, 0.65),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 })
+        );
+        counter.position.set(0.35, baseY + 0.39, -1.85);
+        const basin = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.18, 0.12, 16),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 })
+        );
+        basin.position.set(0.35, baseY + 0.8, -1.82);
+        const faucet = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.025, 0.025, 0.22, 8),
+          new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 })
+        );
+        faucet.position.set(0.35, baseY + 0.9, -2.02);
+        bld.add(counter, basin, faucet);
+      }
+
+      addDormFurniture(2.8 + 0.22);
+      addDormFurniture(5.6 + 0.22);
+
+      // Ground Floor Lobby / Booster Pump Visual
+      const pumpBase = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 0.25, 0.8),
+        darkTrimMat
+      );
+      pumpBase.position.set(-3.6, 0.34, -1.3);
+      const pumpMotor = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.26, 0.26, 0.65, 16),
+        tealMat
+      );
+      pumpMotor.rotation.z = Math.PI / 2;
+      pumpMotor.position.set(-3.6, 0.72, -1.3);
+      bld.add(pumpBase, pumpMotor);
+
+      // Rooftop Parapet (Back & Left only, cutaway front/right)
+      const parapetBack = new THREE.Mesh(new THREE.BoxGeometry(bWidth, 0.6, 0.16), wallMat);
+      parapetBack.position.set(centerX, 8.9, -2.42);
+      const parapetLeft = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, bDepth), wallMat);
+      parapetLeft.position.set(-5.42, 8.9, 0);
+      bld.add(parapetBack, parapetLeft);
+
+      // Rooftop EduGreen Solar Panel Array (Left side of rooftop)
+      const solarGroup = new THREE.Group();
+      const solarFrameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 });
+      const solarCellMat = new THREE.MeshStandardMaterial({ color: 0x0f2942, metalness: 0.5, roughness: 0.2 });
+      for (let s = 0; s < 2; s++) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 1.15), solarCellMat);
+        panel.position.set(-3.8 + s * 1.95, 9.05, -0.7);
+        panel.rotation.x = 0.28;
+        panel.castShadow = true;
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.45, 0.5), solarFrameMat);
+        stand.position.set(-3.8 + s * 1.95, 8.82, -0.85);
+        solarGroup.add(panel, stand);
+      }
+      bld.add(solarGroup);
+
+      // Building Rooftop Facade Banner
+      const facadeTex = createSignTexture('KOLEJ KEDIAMAN UPSI - EDUGREEN', 'BLOK KEDIAMAN • SMART WATER MONITORING', '#0f172a', '#38bdf8');
+      const facadeSign = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 0.65, 0.08),
+        [
+          darkTrimMat, darkTrimMat, darkTrimMat, darkTrimMat,
+          new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.35 }),
+          darkTrimMat
+        ]
+      );
+      facadeSign.position.set(-2.5, 8.45, 2.58);
+      bld.add(facadeSign);
+
+      scene.add(bld);
+    }
+
+    // =========================================================================
+    // 4. WATER TANK, ULTRASONIC SENSOR, PIPES, FLOW SENSORS & MOTORIZED VALVE
+    // =========================================================================
+    const simObjects = {
+      waterMesh: null,
+      waterSurfaceRing: null,
+      ultrasonicBeam: null,
+      ultrasonicWaveRings: [],
+      valveActuatorGroup: null,
+      valveLedMat: null,
+      inletSpinner: null,
+      outletSpinner: null,
+      inletLedMat: null,
+      outletLedMat: null,
+      inletFlowBeads: [],
+      outletFlowBeads: [],
+      leakParticles: null,
+      leakPuddle: null,
+      oled: null,
+      espLedMat: null,
+      gatewayBeaconMat: null,
+      packetList1: [],
+      packetList2: [],
+      cloudGroup: null
+    };
+
+    const TANK_BOTTOM_Y = 9.3;
+    const TANK_HEIGHT = 2.0; // Water fills inside from 0 to 1.82m
+    const TANK_MAX_WATER_H = 1.82;
+    const TANK_POS = new THREE.Vector3(0.0, 9.3, 0.0);
+
+    function buildWaterSystem() {
+      const ws = new THREE.Group();
+
+      // 1. Rooftop Steel Tank Stand (Y = 8.62 to 9.3)
+      const steelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 });
+      const platform = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 2.6), steelMat);
+      platform.position.set(0, 9.24, 0);
+      platform.castShadow = true;
+      ws.add(platform);
+
+      for (const lx of [-1.05, 1.05]) {
+        for (const lz of [-1.05, 1.05]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.14), steelMat);
+          leg.position.set(lx, 8.9, lz);
+          ws.add(leg);
+        }
+      }
+
+      // 2. Semi-Transparent Blue Rooftop Water Tank
+      const tankShellMat = new THREE.MeshPhysicalMaterial({
+        color: 0x60a5fa,
+        transparent: true,
+        opacity: 0.32,
+        roughness: 0.15,
+        metalness: 0.05,
+        transmission: 0.25,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+
+      const tankShell = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 1.15, TANK_HEIGHT, 40, 1, true),
+        tankShellMat
+      );
+      tankShell.position.set(0, TANK_BOTTOM_Y + TANK_HEIGHT / 2, 0);
+      ws.add(tankShell);
+
+      // Tank Ribbed Structural Rings
+      const ringMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45, metalness: 0.2 });
+      for (const ry of [9.5, 10.1, 10.7, 11.25]) {
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.035, 10, 42), ringMat);
+        rib.rotation.x = Math.PI / 2;
+        rib.position.set(0, ry, 0);
+        ws.add(rib);
+      }
+
+      // Tank Top Lid (partially cutaway/raised ring so inside & sensor are visible)
+      const tankLid = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.18, 1.18, 0.08, 36),
+        new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5, transparent: true, opacity: 0.82 })
+      );
+      tankLid.position.set(0, TANK_BOTTOM_Y + TANK_HEIGHT + 0.03, 0);
+      ws.add(tankLid);
+
+      // Overflow drain stub on upper tank wall
+      const overflowStub = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, 0.45, 12),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5 })
+      );
+      overflowStub.rotation.z = Math.PI / 2;
+      overflowStub.position.set(-1.32, 11.12, 0);
+      ws.add(overflowStub);
+
+      // Dynamic Water Cylinder inside Tank
+      const waterGeo = new THREE.CylinderGeometry(1.09, 1.09, 1.0, 36);
+      waterGeo.translate(0, 0.5, 0); // Pivot at bottom!
+      const waterMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0ea5e9,
+        transparent: true,
+        opacity: 0.74,
+        roughness: 0.12,
+        metalness: 0.05
+      });
+      const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      waterMesh.position.set(0, TANK_BOTTOM_Y + 0.03, 0);
+      ws.add(waterMesh);
+      simObjects.waterMesh = waterMesh;
+
+      const surfaceRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.1, 1.08, 36),
+        new THREE.MeshBasicMaterial({ color: 0xbae6fd, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+      );
+      surfaceRing.rotation.x = -Math.PI / 2;
+      ws.add(surfaceRing);
+      simObjects.waterSurfaceRing = surfaceRing;
+
+      // 3. Ultrasonic Sensor (JSN-SR04T) mounted on Tank Lid
+      const usGroup = new THREE.Group();
+      const usHousing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 0.18, 20),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+      );
+      usHousing.position.y = 0.05;
+      const usTransducer = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.075, 0.08, 20),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.25 })
+      );
+      usTransducer.position.y = -0.07;
+      const usCap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.1, 0.22),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 })
+      );
+      usCap.position.y = 0.16;
+      usGroup.add(usHousing, usTransducer, usCap);
+      usGroup.position.set(0, TANK_BOTTOM_Y + TANK_HEIGHT + 0.03, 0);
+      ws.add(usGroup);
+
+      // Pulsing Ultrasonic Beam (Cone pointing down from sensor to water)
+      const beamGeo = new THREE.ConeGeometry(0.45, 1.0, 24, 1, true);
+      beamGeo.translate(0, -0.5, 0); // Apex at top (0,0,0), base down at y = -1
+      // Invert cone so apex is at sensor and widens downward:
+      const beamGeoFlip = new THREE.CylinderGeometry(0.04, 0.48, 1.0, 24, 1, true);
+      beamGeoFlip.translate(0, -0.5, 0);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0x10b981,
+        transparent: true,
+        opacity: 0.24,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const beam = new THREE.Mesh(beamGeoFlip, beamMat);
+      beam.position.set(0, TANK_BOTTOM_Y + TANK_HEIGHT - 0.02, 0);
+      ws.add(beam);
+      simObjects.ultrasonicBeam = beam;
+
+      // Ultrasonic wave rings traveling downward
+      for (let i = 0; i < 3; i++) {
+        const wr = new THREE.Mesh(
+          new THREE.RingGeometry(0.08, 0.12, 24),
+          new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.7, depthWrite: false })
+        );
+        wr.rotation.x = Math.PI / 2;
+        ws.add(wr);
+        simObjects.ultrasonicWaveRings.push({ mesh: wr, phase: i / 3 });
+      }
+
+      // 4. Pipe Networks (Inlet Riser + Outlet Distribution)
+      const inletPipeMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35, metalness: 0.25 });
+      const outletPipeMat = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.35, metalness: 0.25 });
+
+      // Main Inlet Path: Ground Supply (X=3.3, Z=1.0, Y=0.05) -> Up to Y=11.55 -> Across to Tank Center (0, 11.55, 0) -> Down into Tank (0, 11.2, 0)
+      const inletPoints = [
+        new THREE.Vector3(3.3, 0.05, 1.0),
+        new THREE.Vector3(3.3, 4.0, 1.0),
+        new THREE.Vector3(3.3, 11.55, 1.0),
+        new THREE.Vector3(1.2, 11.55, 0.2),
+        new THREE.Vector3(0.55, 11.55, 0.0),
+        new THREE.Vector3(0.55, 11.15, 0.0)
+      ];
+      const inletCurve = new THREE.CatmullRomCurve3(inletPoints, false, 'catmullrom', 0.12);
+      const inletTube = new THREE.Mesh(new THREE.TubeGeometry(inletCurve, 64, 0.085, 14, false), inletPipeMat);
+      inletTube.castShadow = true;
+      ws.add(inletTube);
+
+      // Animated Inlet Water Flow Beads
+      for (let i = 0; i < 12; i++) {
+        const bead = new THREE.Mesh(
+          new THREE.SphereGeometry(0.052, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
+        );
+        ws.add(bead);
+        simObjects.inletFlowBeads.push({ mesh: bead, curve: inletCurve, t: i / 12 });
+      }
+
+      // Outlet Distribution Path: Tank Bottom (0.0, 9.3, 0.9) -> Down into Cutaway Shaft (X=1.55, Z=1.55) -> Through Level 2, Level 1, Ground Floor
+      const outletPoints = [
+        new THREE.Vector3(0.0, 9.32, 0.95),
+        new THREE.Vector3(1.55, 9.0, 1.55),
+        new THREE.Vector3(1.55, 6.4, 1.55), // Leak Joint is right here!
+        new THREE.Vector3(1.55, 3.6, 1.55), // YF-S201 Outlet Sensor sits at Y=4.7
+        new THREE.Vector3(1.55, 1.1, 1.55),
+        new THREE.Vector3(0.35, 1.1, -1.5)
+      ];
+      const outletCurve = new THREE.CatmullRomCurve3(outletPoints, false, 'catmullrom', 0.12);
+      const outletTube = new THREE.Mesh(new THREE.TubeGeometry(outletCurve, 72, 0.08, 14, false), outletPipeMat);
+      outletTube.castShadow = true;
+      ws.add(outletTube);
+
+      // Horizontal Branch Pipes into Level 2 & Level 1 Sinks
+      for (const by of [6.4, 3.6]) {
+        const branchCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(1.55, by, 1.55),
+          new THREE.Vector3(1.3, by, -0.5),
+          new THREE.Vector3(0.35, by, -1.85),
+          new THREE.Vector3(0.35, by - 0.12, -1.98)
+        ], false, 'catmullrom', 0.15);
+        const branchMesh = new THREE.Mesh(new THREE.TubeGeometry(branchCurve, 24, 0.045, 10, false), outletPipeMat);
+        ws.add(branchMesh);
+      }
+
+      // Animated Outlet Water Flow Beads
+      for (let i = 0; i < 12; i++) {
+        const bead = new THREE.Mesh(
+          new THREE.SphereGeometry(0.048, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0x5eead4 })
+        );
+        ws.add(bead);
+        simObjects.outletFlowBeads.push({ mesh: bead, curve: outletCurve, t: i / 12 });
+      }
+
+      // 5. 12V Motorized Ball Valve on Main Inlet Pipe (X=3.3, Y=1.65, Z=1.0)
+      const valveGroup = new THREE.Group();
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.72, roughness: 0.3 });
+      const valveBody = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.36, 16), brassMat);
+      valveGroup.add(valveBody);
+
+      const collarL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 16), brassMat);
+      collarL.position.y = 0.18;
+      const collarR = collarL.clone();
+      collarR.position.y = -0.18;
+      valveGroup.add(collarL, collarR);
+
+      // Actuator Box mounted to side of valve
+      const actuatorBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.34, 0.32, 0.34),
+        new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.35, metalness: 0.25 })
+      );
+      actuatorBox.position.set(0.24, 0, 0);
+      actuatorBox.castShadow = true;
+      valveGroup.add(actuatorBox);
+
+      // Visual Rotating Lever / Indicator Arm
+      const actuatorArmGroup = new THREE.Group();
+      actuatorArmGroup.position.set(0.42, 0, 0);
+      const armBar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.05, 0.08, 0.32),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+      );
+      actuatorArmGroup.add(armBar);
+      valveGroup.add(actuatorArmGroup);
+      simObjects.valveActuatorGroup = actuatorArmGroup;
+
+      // Glowing Open/Close Indicator Light (Green = OPEN, Red = CLOSED)
+      const valveLedMat = new THREE.MeshStandardMaterial({
+        color: 0x10b981,
+        emissive: 0x10b981,
+        emissiveIntensity: 1.6,
+        roughness: 0.2
+      });
+      const valveLed = new THREE.Mesh(new THREE.SphereGeometry(0.065, 16, 16), valveLedMat);
+      valveLed.position.set(0.24, 0.19, 0.12);
+      valveGroup.add(valveLed);
+      simObjects.valveLedMat = valveLedMat;
+
+      valveGroup.position.set(3.3, 1.65, 1.0);
+      ws.add(valveGroup);
+
+      // 6. Two YF-S201 Hall-Effect Flow Sensors (Inlet & Outlet)
+      function buildFlowSensor(pos) {
+        const fs = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.28, 0.24),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 })
+        );
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, 0.08, 16),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 })
+        );
+        cap.rotation.z = Math.PI / 2;
+        cap.position.x = 0.12;
+
+        // Visible Spinning Turbine / Rotor Indicator
+        const spinner = new THREE.Mesh(
+          new THREE.BoxGeometry(0.04, 0.14, 0.14),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.6 })
+        );
+        spinner.position.x = 0.16;
+
+        // Pulse LED
+        const ledMat = new THREE.MeshStandardMaterial({
+          color: 0x22d3ee,
+          emissive: 0x22d3ee,
+          emissiveIntensity: 1.2
+        });
+        const led = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), ledMat);
+        led.position.set(0.08, 0.15, 0.1);
+
+        fs.add(body, cap, spinner, led);
+        fs.position.copy(pos);
+        return { group: fs, spinner, ledMat };
+      }
+
+      const inletSensor = buildFlowSensor(new THREE.Vector3(3.3, 2.95, 1.0));
+      ws.add(inletSensor.group);
+      simObjects.inletSpinner = inletSensor.spinner;
+      simObjects.inletLedMat = inletSensor.ledMat;
+
+      const outletSensor = buildFlowSensor(new THREE.Vector3(1.55, 4.75, 1.55));
+      ws.add(outletSensor.group);
+      simObjects.outletSpinner = outletSensor.spinner;
+      simObjects.outletLedMat = outletSensor.ledMat;
+
+      // 7. Pipe Leak Joint Collar + Animated Spray Particles + Growing Puddle (at Level 2: 1.55, 6.4, 1.55)
+      const leakCollar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.12, 0.22, 16),
+        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 })
+      );
+      leakCollar.position.set(1.55, 6.4, 1.55);
+      ws.add(leakCollar);
+
+      // Particle system for water spray at joint
+      const pCount = 160;
+      const pPos = new Float32Array(pCount * 3);
+      const pVel = [];
+      for (let i = 0; i < pCount; i++) {
+        pPos[i * 3] = 1.55;
+        pPos[i * 3 + 1] = 6.4;
+        pPos[i * 3 + 2] = 1.55;
+        pVel.push(new THREE.Vector3(
+          (Math.random() - 0.85) * 1.4,
+          (Math.random() - 0.1) * 1.3,
+          (Math.random() - 0.3) * 1.4
+        ));
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      const pMat = new THREE.PointsMaterial({
+        color: 0x7dd3fc,
+        size: 0.11,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false
+      });
+      const leakPoints = new THREE.Points(pGeo, pMat);
+      leakPoints.visible = false;
+      leakPoints.userData.velocities = pVel;
+      ws.add(leakPoints);
+      simObjects.leakParticles = leakPoints;
+
+      // Expanding Water Puddle on Level 2 Floor (Y = 5.83)
+      const puddle = new THREE.Mesh(
+        new THREE.CircleGeometry(1.15, 32),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.72,
+          roughness: 0.08,
+          metalness: 0.1,
+          side: THREE.DoubleSide
+        })
+      );
+      puddle.rotation.x = -Math.PI / 2;
+      puddle.position.set(0.95, 5.83, 1.35);
+      puddle.scale.set(0.01, 0.01, 0.01);
+      puddle.visible = false;
+      ws.add(puddle);
+      simObjects.leakPuddle = puddle;
+
+      scene.add(ws);
+    }
+
+    // =========================================================================
+    // 5. ESP32 + LoRa NODE, LORAWAN GATEWAY TOWER, CLOUD & WIRELESS PACKETS
+    // =========================================================================
+    function buildIoTNetwork() {
+      const iot = new THREE.Group();
+
+      // 1. ESP32 Microcontroller Enclosure mounted on building wall (X=2.62, Y=3.35, Z=1.65)
+      const espGroup = new THREE.Group();
+      const boxOuter = new THREE.Mesh(
+        new THREE.BoxGeometry(0.45, 0.62, 0.24),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 })
+      );
+      boxOuter.castShadow = true;
+      espGroup.add(boxOuter);
+
+      // Inner PCB + OLED Screen
+      const pcb = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.46, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.5 })
+      );
+      pcb.position.z = 0.11;
+      espGroup.add(pcb);
+
+      const oledObj = createOledTexture();
+      simObjects.oled = oledObj;
+      const oledScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.28, 0.16),
+        new THREE.MeshBasicMaterial({ map: oledObj.tex })
+      );
+      oledScreen.position.set(0, 0.11, 0.14);
+      espGroup.add(oledScreen);
+
+      // ESP32 Status LED
+      const espLedMat = new THREE.MeshStandardMaterial({
+        color: 0x10b981,
+        emissive: 0x10b981,
+        emissiveIntensity: 1.8
+      });
+      const espLed = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 12), espLedMat);
+      espLed.position.set(0.1, -0.12, 0.145);
+      espGroup.add(espLed);
+      simObjects.espLedMat = espLedMat;
+
+      // Protruding LoRa Antenna
+      const antenna = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.022, 0.032, 0.65, 12),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+      );
+      antenna.position.set(0.14, 0.62, 0);
+      espGroup.add(antenna);
+
+      espGroup.position.set(2.68, 3.35, 1.55);
+      iot.add(espGroup);
+
+      // Neat Sensor Signal Conduit Wires connecting ESP32 to Sensors & Valve
+      const wireMatBlue = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 });
+      const wireMatRed = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 });
+
+      function addWire(pts, mat) {
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.016, 6, false), mat);
+        iot.add(wire);
+      }
+      // Wire to Motorized Valve
+      addWire([
+        new THREE.Vector3(2.68, 3.05, 1.55),
+        new THREE.Vector3(2.95, 2.2, 1.3),
+        new THREE.Vector3(3.45, 1.65, 1.0)
+      ], wireMatRed);
+      // Wire to Inlet Flow Sensor
+      addWire([
+        new THREE.Vector3(2.75, 3.25, 1.55),
+        new THREE.Vector3(3.05, 3.1, 1.25),
+        new THREE.Vector3(3.3, 2.95, 1.0)
+      ], wireMatBlue);
+      // Wire to Outlet Flow Sensor
+      addWire([
+        new THREE.Vector3(2.5, 3.45, 1.55),
+        new THREE.Vector3(2.05, 4.2, 1.55),
+        new THREE.Vector3(1.55, 4.75, 1.55)
+      ], wireMatBlue);
+      // Wire up to Rooftop Ultrasonic Sensor
+      addWire([
+        new THREE.Vector3(2.55, 3.65, 1.55),
+        new THREE.Vector3(2.45, 8.8, 1.2),
+        new THREE.Vector3(0.15, 11.45, 0.0)
+      ], wireMatRed);
+
+      // 2. LoRaWAN Gateway Tower in Campus Courtyard (X=7.6, Z=-0.6)
+      const gwGroup = new THREE.Group();
+      const towerMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 });
+
+      const gwBase = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.3, 1.1), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+      gwBase.position.y = 0.15;
+      gwGroup.add(gwBase);
+
+      // 4 Tapered Lattice Legs
+      for (const [lx, lz] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 7.6, 8), towerMat);
+        leg.position.set(lx * 0.85, 3.95, lz * 0.85);
+        leg.castShadow = true;
+        gwGroup.add(leg);
+      }
+
+      // Cross braces
+      for (let h = 1.2; h <= 7.2; h += 1.5) {
+        const ring = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.55), towerMat);
+        ring.position.y = h;
+        gwGroup.add(ring);
+      }
+
+      // Gateway Control Cabinet + Solar Panel
+      const gwCab = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.7, 0.42),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+      );
+      gwCab.position.set(0, 2.2, 0.35);
+      gwGroup.add(gwCab);
+
+      const gwSolar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 0.05, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0x0f2942, metalness: 0.5, roughness: 0.2 })
+      );
+      gwSolar.position.set(0, 5.2, 0.48);
+      gwSolar.rotation.x = 0.45;
+      gwGroup.add(gwSolar);
+
+      // High-gain Fiberglass Omni LoRa Antenna at Top
+      const omni = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.06, 1.65, 14),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+      );
+      omni.position.y = 8.5;
+      gwGroup.add(omni);
+
+      const beaconMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 1.5
+      });
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 14), beaconMat);
+      beacon.position.y = 9.35;
+      gwGroup.add(beacon);
+      simObjects.gatewayBeaconMat = beaconMat;
+
+      gwGroup.position.set(7.6, 0, -0.6);
+      iot.add(gwGroup);
+
+      // 3. 3D Cloud Icon Floating above Gateway
+      const cloudGroup = new THREE.Group();
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color: 0xf0f9ff,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.25,
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.92
+      });
+
+      const puffs = [
+        { x: 0, y: 0.2, z: 0, r: 0.72 },
+        { x: -0.65, y: -0.05, z: 0, r: 0.52 },
+        { x: 0.65, y: -0.05, z: 0, r: 0.55 },
+        { x: -0.3, y: -0.12, z: 0.2, r: 0.45 },
+        { x: 0.3, y: -0.12, z: -0.2, r: 0.45 }
+      ];
+      for (const p of puffs) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(p.r, 20, 20), cloudMat);
+        m.position.set(p.x, p.y, p.z);
+        cloudGroup.add(m);
+      }
+
+      const cloudBanner = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: createCloudLabelTexture(), transparent: true })
+      );
+      cloudBanner.scale.set(3.0, 0.75, 1);
+      cloudBanner.position.set(0, 1.15, 0);
+      cloudGroup.add(cloudBanner);
+
+      cloudGroup.position.set(8.2, 12.1, -1.2);
+      iot.add(cloudGroup);
+      simObjects.cloudGroup = cloudGroup;
+
+      // 4. Wireless LoRaWAN & Cloud Data Packet Arcs
+      const espAntPos = new THREE.Vector3(2.82, 4.25, 1.55);
+      const gwAntPos = new THREE.Vector3(7.6, 9.35, -0.6);
+      const cloudPos = new THREE.Vector3(8.2, 11.75, -1.2);
+
+      const arc1 = new THREE.QuadraticBezierCurve3(
+        espAntPos,
+        new THREE.Vector3(5.0, 8.6, 0.6),
+        gwAntPos
+      );
+      const arc2 = new THREE.QuadraticBezierCurve3(
+        gwAntPos,
+        new THREE.Vector3(7.85, 10.7, -0.9),
+        cloudPos
+      );
+
+      // Subtle dashed/faint guide lines for arcs
+      function addArcGuide(curve) {
+        const pts = curve.getPoints(36);
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const line = new THREE.Line(
+          geo,
+          new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.25, gapSize: 0.18, transparent: true, opacity: 0.5 })
+        );
+        line.computeLineDistances();
+        iot.add(line);
+      }
+      addArcGuide(arc1);
+      addArcGuide(arc2);
+
+      // Animated Glowing Packet Dots
+      for (let i = 0; i < 5; i++) {
+        const pkt = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0x34d399 })
+        );
+        iot.add(pkt);
+        simObjects.packetList1.push({ mesh: pkt, curve: arc1, t: i / 5 });
+      }
+      for (let i = 0; i < 4; i++) {
+        const pkt = new THREE.Mesh(
+          new THREE.SphereGeometry(0.1, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        iot.add(pkt);
+        simObjects.packetList2.push({ mesh: pkt, curve: arc2, t: i / 4 });
+      }
+
+      scene.add(iot);
+    }
+
+    // =========================================================================
+    // 6. FLOATING 3D COMPONENT PINS
+    // =========================================================================
+    const labelsLayer = document.getElementById('labels-layer');
+    let showLabels = true;
+
+    const PINS = [
+      { id: 'pin-tank',     title: 'Rooftop Tank & JSN-SR04T', sub: 'Ultrasonic Level Sensor', pos: new THREE.Vector3(0.0, 11.65, 0.0) },
+      { id: 'pin-inlet',    title: 'YF-S201 Inlet Sensor',     sub: 'Main Riser Flow',         pos: new THREE.Vector3(3.3, 3.35, 1.0) },
+      { id: 'pin-valve',    title: '12V Motorized Ball Valve', sub: 'Auto Shutoff Actuator',   pos: new THREE.Vector3(3.65, 1.85, 1.0) },
+      { id: 'pin-outlet',   title: 'YF-S201 Outlet Sensor',    sub: 'Branch Distribution',     pos: new THREE.Vector3(1.55, 5.1, 1.55) },
+      { id: 'pin-leak',     title: 'Pipe Joint (Level 2)',     sub: 'Distribution Junction',   pos: new THREE.Vector3(1.55, 6.75, 1.55) },
+      { id: 'pin-esp',      title: 'ESP32 + LoRa Node',        sub: 'Controller & Telemetry',  pos: new THREE.Vector3(2.68, 4.2, 1.55) },
+      { id: 'pin-gateway',  title: 'LoRaWAN Gateway',          sub: 'Campus Relay Tower',      pos: new THREE.Vector3(7.6, 9.65, -0.6) }
+    ];
+
+    PINS.forEach((p) => {
+      const el = document.createElement('div');
+      el.className = 'pin-label';
+      el.id = p.id;
+      el.innerHTML = `${p.title}<span class="pin-sub">${p.sub}</span>`;
+      labelsLayer.appendChild(el);
+      p.el = el;
+    });
+
+    function updateProjectedLabels() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const v = new THREE.Vector3();
+
+      for (const p of PINS) {
+        if (!showLabels) {
+          p.el.classList.add('hidden-label');
+          continue;
+        }
+        v.copy(p.pos).project(camera);
+        if (v.z > 1 || v.z < -1) {
+          p.el.classList.add('hidden-label');
+        } else {
+          p.el.classList.remove('hidden-label');
+          const sx = (v.x * 0.5 + 0.5) * w;
+          const sy = (-v.y * 0.5 + 0.5) * h;
+          p.el.style.left = `${sx}px`;
+          p.el.style.top = `${sy}px`;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 7. SIMULATION STATE MACHINE & TELEMETRY LOGIC
+    // =========================================================================
+    const state = {
+      mode: 'NORMAL',        // 'NORMAL' | 'LEAK' | 'OVERFLOW'
+      phase: 'STEADY',       // 'STEADY' | 'LEAK_DETECTING' | 'LEAK_ISOLATED' | 'OVERFLOW_RISING' | 'OVERFLOW_ISOLATED'
+      phaseTimer: 0,
+      waterLevel: 54.0,      // % (0 - 100)
+      inletFlow: 18.2,       // L/min
+      outletFlow: 18.0,      // L/min
+      valveOpen: true,
+      valveAngle: 0,         // 0 = open, Math.PI/2 = closed
+      puddleScale: 0,
+      alertPopupShown: false,
+      logTimer: 0
+    };
+
+    // DOM Elements
+    const elStatusBanner = document.getElementById('status-banner');
+    const elStatusText = document.getElementById('system-status-text');
+    const elStatusIcon = document.getElementById('status-icon');
+    const elLevel = document.getElementById('val-level');
+    const elDistance = document.getElementById('val-distance');
+    const elTankBar = document.getElementById('tank-bar');
+    const elInlet = document.getElementById('val-inlet');
+    const elOutlet = document.getElementById('val-outlet');
+    const elValve = document.getElementById('val-valve');
+    const elValveBadge = document.getElementById('valve-badge');
+    const elValveSub = document.getElementById('valve-sub-text');
+    const elLoraLog = document.getElementById('lora-log');
+
+    const elPhonePopup = document.getElementById('phone-popup');
+    const elPhoneTitle = document.getElementById('phone-title');
+    const elPhoneMsg = document.getElementById('phone-msg');
+    const elPhoneChip = document.getElementById('phone-chip');
+    const elPhoneTime = document.getElementById('phone-time');
+
+    const btns = {
+      normal: document.getElementById('btn-normal'),
+      leak: document.getElementById('btn-leak'),
+      overflow: document.getElementById('btn-overflow'),
+      reset: document.getElementById('btn-reset')
+    };
+
+    function addLoraLog(msg, type = 'normal') {
+      const now = new Date();
+      const ts = now.toTimeString().slice(0, 8);
+      const entry = document.createElement('div');
+      entry.className = `log-entry ${type === 'warn' ? 'warn' : type === 'ok' ? 'ok' : ''}`;
+      entry.textContent = `[${ts}] ${msg}`;
+      elLoraLog.prepend(entry);
+      while (elLoraLog.children.length > 14) {
+        elLoraLog.removeChild(elLoraLog.lastChild);
+      }
+    }
+
+    function showMobileAlert(title, msg, chipText) {
+      const now = new Date();
+      elPhoneTime.textContent = now.toTimeString().slice(0, 5);
+      elPhoneTitle.textContent = title;
+      elPhoneMsg.textContent = msg;
+      elPhoneChip.textContent = chipText;
+      elPhonePopup.classList.add('visible');
+    }
+
+    function hideMobileAlert() {
+      elPhonePopup.classList.remove('visible');
+    }
+
+    function setActiveScenarioBtn(name) {
+      Object.values(btns).forEach((b) => b.classList.remove('is-active'));
+      if (btns[name]) btns[name].classList.add('is-active');
+    }
+
+    function updatePinAlerts() {
+      const leakPin = document.getElementById('pin-leak');
+      const tankPin = document.getElementById('pin-tank');
+      const valvePin = document.getElementById('pin-valve');
+
+      leakPin.classList.toggle('alert', state.mode === 'LEAK');
+      tankPin.classList.toggle('alert', state.mode === 'OVERFLOW' && state.waterLevel >= 90);
+      valvePin.classList.toggle('alert', !state.valveOpen);
+    }
+
+    function drawEspOled() {
+      if (!simObjects.oled) return;
+      const { ctx, tex, canvas } = simObjects.oled;
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = state.mode === 'NORMAL' ? '#10b981' : '#ef4444';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+
+      ctx.fillStyle = state.mode === 'NORMAL' ? '#34d399' : '#f87171';
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText(`STAT: ${state.mode}`, 14, 34);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '20px monospace';
+      ctx.fillText(`LVL : ${state.waterLevel.toFixed(0)}%`, 14, 66);
+      ctx.fillText(`VLV : ${state.valveOpen ? 'OPEN' : 'CLOSED'}`, 14, 96);
+      ctx.fillText(`IN:${state.inletFlow.toFixed(1)} OUT:${state.outletFlow.toFixed(1)}`, 14, 118);
+
+      tex.needsUpdate = true;
+    }
+
+    // Scenario Triggers
+    function startNormalOperation() {
+      state.mode = 'NORMAL';
+      state.phase = 'STEADY';
+      state.phaseTimer = 0;
+      state.valveOpen = true;
+      state.puddleScale = 0;
+      state.alertPopupShown = false;
+      if (state.waterLevel > 85) state.waterLevel = 48.0;
+
+      simObjects.leakParticles.visible = false;
+      simObjects.leakPuddle.visible = false;
+      hideMobileAlert();
+      setActiveScenarioBtn('normal');
+      addLoraLog('Mode: NORMAL — Tank filling smoothly, flow balanced.', 'ok');
+    }
+
+    function startPipeLeak() {
+      state.mode = 'LEAK';
+      state.phase = 'LEAK_DETECTING';
+      state.phaseTimer = 0;
+      state.valveOpen = true;
+      state.puddleScale = 0.08;
+      state.alertPopupShown = false;
+      if (state.waterLevel > 85) state.waterLevel = 62.0;
+
+      simObjects.leakParticles.visible = true;
+      simObjects.leakPuddle.visible = true;
+      hideMobileAlert();
+      setActiveScenarioBtn('leak');
+      addLoraLog('ALERT: Pipe joint leak at Level 2! Outlet flow dropping...', 'warn');
+    }
+
+    function startTankOverflow() {
+      state.mode = 'OVERFLOW';
+      state.phase = 'OVERFLOW_RISING';
+      state.phaseTimer = 0;
+      state.valveOpen = true;
+      state.puddleScale = 0;
+      state.alertPopupShown = false;
+      if (state.waterLevel < 68) state.waterLevel = 72.0;
+
+      simObjects.leakParticles.visible = false;
+      simObjects.leakPuddle.visible = false;
+      hideMobileAlert();
+      setActiveScenarioBtn('overflow');
+      addLoraLog('Rapid tank fill active — approaching 90% threshold...', 'warn');
+    }
+
+    function resetSystem() {
+      state.mode = 'NORMAL';
+      state.phase = 'STEADY';
+      state.phaseTimer = 0;
+      state.waterLevel = 56.0;
+      state.inletFlow = 18.2;
+      state.outletFlow = 18.0;
+      state.valveOpen = true;
+      state.puddleScale = 0;
+      state.alertPopupShown = false;
+
+      simObjects.leakParticles.visible = false;
+      simObjects.leakPuddle.visible = false;
+      hideMobileAlert();
+      setActiveScenarioBtn('normal');
+      addLoraLog('SYSTEM RESET — Alerts cleared, motorized valve REOPENED.', 'ok');
+    }
+
+    // Bind HUD Controls
+    btns.normal.addEventListener('click', startNormalOperation);
+    btns.leak.addEventListener('click', startPipeLeak);
+    btns.overflow.addEventListener('click', startTankOverflow);
+    btns.reset.addEventListener('click', resetSystem);
+    document.getElementById('phone-dismiss').addEventListener('click', hideMobileAlert);
+
+    document.querySelectorAll('.cam-btn[data-cam]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.cam-btn[data-cam]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        goToPreset(btn.dataset.cam);
+      });
+    });
+
+    const toggleLabelsBtn = document.getElementById('toggle-labels-btn');
+    toggleLabelsBtn.addEventListener('click', () => {
+      showLabels = !showLabels;
+      toggleLabelsBtn.textContent = `Labels: ${showLabels ? 'ON' : 'OFF'}`;
+      toggleLabelsBtn.classList.toggle('active', showLabels);
+    });
+
+    // =========================================================================
+    // 8. BUILD WORLD & INITIALIZE
+    // =========================================================================
+    buildEnvironment();
+    buildResidentialBuilding();
+    buildWaterSystem();
+    buildIoTNetwork();
+
+    addLoraLog('ESP32 LoRa Node initialized (Kolej Kediaman UPSI).', 'ok');
+    addLoraLog('LoRaWAN Gateway linked -> UPSI EduGreen Cloud.', 'ok');
+
+    // =========================================================================
+    // 9. ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let elapsedTotal = 0;
+
+    function updateSimulation(dt) {
+      elapsedTotal += dt;
+      state.phaseTimer += dt;
+      state.logTimer += dt;
+
+      // 1. State Machine Physics & Telemetry
+      if (state.mode === 'NORMAL') {
+        state.valveOpen = true;
+        // Smooth tank filling between 45% and 78% while keeping inlet ≈ outlet flow
+        if (state.waterLevel < 74.0) {
+          state.waterLevel += dt * 1.6;
+        } else {
+          state.waterLevel = 74.0 + Math.sin(elapsedTotal * 0.4) * 1.2;
+        }
+        const jitter = Math.sin(elapsedTotal * 2.1) * 0.15;
+        state.inletFlow = 18.2 + jitter;
+        state.outletFlow = 18.1 + jitter * 0.9;
+      }
+      else if (state.mode === 'LEAK') {
+        if (state.phase === 'LEAK_DETECTING') {
+          state.inletFlow = 18.4 + Math.sin(elapsedTotal * 3) * 0.12;
+          // Outlet flow drops sharply compared to inlet flow
+          state.outletFlow = THREE.MathUtils.lerp(state.outletFlow, 5.4, Math.min(1, dt * 3.5));
+          state.puddleScale = Math.min(1.0, state.puddleScale + dt * 0.45);
+          state.waterLevel = Math.max(40, state.waterLevel - dt * 0.6);
+
+          if (state.phaseTimer >= 2.2) {
+            state.phase = 'LEAK_ISOLATED';
+            state.valveOpen = false; // ESP32 automatically closes motorized ball valve!
+            addLoraLog('ESP32 ACTION: Motorized Ball Valve AUTO-CLOSED!', 'warn');
+            addLoraLog('LoRa TX -> Cloud: LEAK_DETECTED | Push Alert Sent', 'warn');
+            if (!state.alertPopupShown) {
+              state.alertPopupShown = true;
+              showMobileAlert(
+                '⚠️ PIPE LEAK DETECTED',
+                `Kolej Kediaman UPSI (Lvl 2): Outlet flow dropped to 5.4 L/min vs Inlet 18.4 L/min. Automated shutoff activated.`,
+                '12V VALVE: AUTO-CLOSED'
+              );
+            }
+          }
+        } else if (state.phase === 'LEAK_ISOLATED') {
+          state.valveOpen = false;
+          state.inletFlow = THREE.MathUtils.lerp(state.inletFlow, 0.0, Math.min(1, dt * 4.0));
+          state.outletFlow = THREE.MathUtils.lerp(state.outletFlow, 0.0, Math.min(1, dt * 4.0));
+          state.puddleScale = Math.min(1.1, state.puddleScale + dt * 0.05);
+        }
+      }
+      else if (state.mode === 'OVERFLOW') {
+        if (state.phase === 'OVERFLOW_RISING') {
+          state.valveOpen = true;
+          state.inletFlow = 24.5;
+          state.outletFlow = 4.2;
+          state.waterLevel = Math.min(95.0, state.waterLevel + dt * 9.5);
+
+          if (state.waterLevel >= 92.0) {
+            state.phase = 'OVERFLOW_ISOLATED';
+            state.valveOpen = false; // ESP32 shuts off valve automatically
+            addLoraLog('JSN-SR04T > 90% OVERFLOW! Valve AUTO-SHUTOFF.', 'warn');
+            addLoraLog('LoRa TX -> Cloud: OVERFLOW_WARNING | Alert Sent', 'warn');
+            if (!state.alertPopupShown) {
+              state.alertPopupShown = true;
+              showMobileAlert(
+                '🚨 TANK OVERFLOW WARNING',
+                `Rooftop Tank reached ${state.waterLevel.toFixed(1)}% (>90% limit). JSN-SR04T triggered emergency valve shutoff.`,
+                '12V VALVE: AUTO-CLOSED'
+              );
+            }
+          }
+        } else if (state.phase === 'OVERFLOW_ISOLATED') {
+          state.valveOpen = false;
+          state.inletFlow = THREE.MathUtils.lerp(state.inletFlow, 0.0, Math.min(1, dt * 4.0));
+          state.outletFlow = THREE.MathUtils.lerp(state.outletFlow, 2.5, Math.min(1, dt * 2.0));
+        }
+      }
+
+      // Periodic normal LoRaWAN heartbeat log
+      if (state.logTimer >= 4.5) {
+        state.logTimer = 0;
+        if (state.mode === 'NORMAL') {
+          addLoraLog(`LoRa TX -> Cloud: Lvl ${state.waterLevel.toFixed(0)}%, In ${state.inletFlow.toFixed(1)}, Out ${state.outletFlow.toFixed(1)}`);
+        }
+      }
+
+      // 2. Update 3D Tank Water Height
+      const levelFrac = THREE.MathUtils.clamp(state.waterLevel / 100, 0.02, 1.0);
+      const waterH = levelFrac * TANK_MAX_WATER_H;
+      simObjects.waterMesh.scale.y = waterH;
+      const surfaceY = TANK_BOTTOM_Y + 0.03 + waterH;
+      simObjects.waterSurfaceRing.position.set(0, surfaceY + 0.01, 0);
+      simObjects.waterSurfaceRing.scale.setScalar(0.96 + Math.sin(elapsedTotal * 3.2) * 0.02);
+
+      // 3. Update JSN-SR04T Ultrasonic Beam (Green normal, Red >= 90% or Overflow)
+      const sensorTipY = TANK_BOTTOM_Y + TANK_HEIGHT - 0.02;
+      const airGap = Math.max(0.12, sensorTipY - surfaceY);
+      const isUltrasonicDanger = state.waterLevel >= 90 || state.mode === 'OVERFLOW' && state.waterLevel > 88;
+
+      simObjects.ultrasonicBeam.scale.y = airGap;
+      simObjects.ultrasonicBeam.material.color.setHex(isUltrasonicDanger ? 0xef4444 : 0x10b981);
+      simObjects.ultrasonicBeam.material.opacity = isUltrasonicDanger
+        ? 0.35 + Math.sin(elapsedTotal * 12) * 0.16
+        : 0.2 + Math.sin(elapsedTotal * 4) * 0.06;
+
+      for (const wr of simObjects.ultrasonicWaveRings) {
+        wr.phase = (wr.phase + dt * (isUltrasonicDanger ? 1.8 : 0.9)) % 1;
+        wr.mesh.position.set(0, sensorTipY - wr.phase * airGap, 0);
+        const s = 0.25 + wr.phase * 2.2;
+        wr.mesh.scale.set(s, s, 1);
+        wr.mesh.material.color.setHex(isUltrasonicDanger ? 0xf87171 : 0x34d399);
+        wr.mesh.material.opacity = (1 - wr.phase) * 0.75;
+      }
+
+      // 4. Update Motorized Valve Actuator & Indicator LED
+      const targetAngle = state.valveOpen ? 0 : Math.PI / 2;
+      state.valveAngle = THREE.MathUtils.lerp(state.valveAngle, targetAngle, Math.min(1, dt * 8));
+      simObjects.valveActuatorGroup.rotation.x = state.valveAngle;
+
+      const ledHex = state.valveOpen ? 0x10b981 : 0xef4444;
+      simObjects.valveLedMat.color.setHex(ledHex);
+      simObjects.valveLedMat.emissive.setHex(ledHex);
+
+      // 5. Update Flow Sensors & Animated Pipe Water Beads
+      simObjects.inletSpinner.rotation.x += dt * state.inletFlow * 0.6;
+      simObjects.outletSpinner.rotation.x += dt * state.outletFlow * 0.6;
+
+      simObjects.inletLedMat.emissiveIntensity = state.inletFlow > 0.5 ? 1.2 + Math.sin(elapsedTotal * state.inletFlow) * 0.6 : 0.15;
+      simObjects.outletLedMat.emissiveIntensity = state.outletFlow > 0.5 ? 1.2 + Math.sin(elapsedTotal * state.outletFlow) * 0.6 : 0.15;
+
+      const inSpeed = state.inletFlow * 0.022;
+      for (const b of simObjects.inletFlowBeads) {
+        b.t = (b.t + dt * inSpeed) % 1;
+        b.mesh.position.copy(b.curve.getPointAt(b.t));
+        b.mesh.visible = state.inletFlow > 0.3;
+      }
+
+      const outSpeed = state.outletFlow * 0.022;
+      for (const b of simObjects.outletFlowBeads) {
+        b.t = (b.t + dt * outSpeed) % 1;
+        b.mesh.position.copy(b.curve.getPointAt(b.t));
+        b.mesh.visible = state.outletFlow > 0.3;
+      }
+
+      // 6. Update Leak Spray Particles & Expanding Puddle
+      if (simObjects.leakParticles.visible) {
+        const posAttr = simObjects.leakParticles.geometry.attributes.position;
+        const vels = simObjects.leakParticles.userData.velocities;
+        const sprayActive = state.phase === 'LEAK_DETECTING';
+
+        for (let i = 0; i < posAttr.count; i++) {
+          let px = posAttr.getX(i);
+          let py = posAttr.getY(i);
+          let pz = posAttr.getZ(i);
+          const v = vels[i];
+
+          const mult = sprayActive ? 1.0 : 0.15; // Residual drip after valve closes
+          px += v.x * dt * mult;
+          py += v.y * dt * mult - 3.6 * dt * dt;
+          pz += v.z * dt * mult;
+          v.y -= 3.8 * dt;
+
+          if (py < 5.84) {
+            px = 1.55;
+            py = 6.4;
+            pz = 1.55;
+            v.set(
+              (Math.random() - 0.85) * (sprayActive ? 1.5 : 0.35),
+              (Math.random() - 0.1) * (sprayActive ? 1.1 : 0.1),
+              (Math.random() - 0.3) * (sprayActive ? 1.4 : 0.35)
+            );
+          }
+          posAttr.setXYZ(i, px, py, pz);
+        }
+        posAttr.needsUpdate = true;
+      }
+
+      if (simObjects.leakPuddle.visible) {
+        simObjects.leakPuddle.scale.set(state.puddleScale, state.puddleScale, 1);
+      }
+
+      // 7. Update ESP32 LED, Gateway Beacon, Cloud Bobbing & Wireless Data Packets
+      const isAlert = state.mode !== 'NORMAL';
+      const espHex = isAlert ? 0xef4444 : 0x10b981;
+      simObjects.espLedMat.color.setHex(espHex);
+      simObjects.espLedMat.emissive.setHex(espHex);
+      simObjects.espLedMat.emissiveIntensity = isAlert ? 1.5 + Math.sin(elapsedTotal * 14) * 1.2 : 1.4;
+
+      simObjects.gatewayBeaconMat.color.setHex(isAlert ? 0xf59e0b : 0x38bdf8);
+      simObjects.gatewayBeaconMat.emissive.setHex(isAlert ? 0xf59e0b : 0x38bdf8);
+
+      if (simObjects.cloudGroup) {
+        simObjects.cloudGroup.position.y = 12.1 + Math.sin(elapsedTotal * 1.4) * 0.12;
+      }
+
+      const pktSpeed = isAlert ? 0.65 : 0.35;
+      const pktColor1 = isAlert ? 0xf87171 : 0x34d399;
+      const pktColor2 = isAlert ? 0xfbbf24 : 0x38bdf8;
+
+      for (const p of simObjects.packetList1) {
+        p.t = (p.t + dt * pktSpeed) % 1;
+        p.mesh.position.copy(p.curve.getPointAt(p.t));
+        p.mesh.material.color.setHex(pktColor1);
+      }
+      for (const p of simObjects.packetList2) {
+        p.t = (p.t + dt * pktSpeed) % 1;
+        p.mesh.position.copy(p.curve.getPointAt(p.t));
+        p.mesh.material.color.setHex(pktColor2);
+      }
+
+      // 8. Update HUD Telemetry UI
+      elLevel.textContent = state.waterLevel.toFixed(1);
+      const distCm = Math.max(4, Math.round((100 - state.waterLevel) * 1.8));
+      elDistance.textContent = `Dist: ${distCm} cm`;
+      elTankBar.style.width = `${state.waterLevel.toFixed(1)}%`;
+      elTankBar.classList.toggle('danger', state.waterLevel >= 90);
+
+      elInlet.textContent = state.inletFlow.toFixed(1);
+      elOutlet.textContent = state.outletFlow.toFixed(1);
+
+      elValve.textContent = state.valveOpen ? 'OPEN' : 'CLOSED';
+      elValveBadge.classList.toggle('closed', !state.valveOpen);
+      elValveSub.textContent = state.valveOpen ? 'Main Supply Active' : 'Auto-Shutoff Engaged';
+
+      elStatusBanner.classList.remove('leak', 'overflow');
+      if (state.mode === 'NORMAL') {
+        elStatusText.textContent = 'NORMAL';
+        elStatusIcon.textContent = '✅';
+      } else if (state.mode === 'LEAK') {
+        elStatusBanner.classList.add('leak');
+        elStatusText.textContent = 'LEAK DETECTED';
+        elStatusIcon.textContent = '💧';
+      } else if (state.mode === 'OVERFLOW') {
+        elStatusBanner.classList.add('overflow');
+        elStatusText.textContent = state.waterLevel >= 90 ? 'OVERFLOW WARNING' : 'HIGH LEVEL ALERT';
+        elStatusIcon.textContent = '🚨';
+      }
+
+      drawEspOled();
+      updatePinAlerts();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // Smooth Camera Preset Transition
+      if (camTransition) {
+        camTransition.t += dt * 1.9;
+        const alpha = 1 - Math.pow(1 - Math.min(camTransition.t, 1), 3); // Ease-out cubic
+        camera.position.lerpVectors(camTransition.startPos, camTransition.endPos, alpha);
+        controls.target.lerpVectors(camTransition.startTarget, camTransition.endTarget, alpha);
+        if (camTransition.t >= 1) camTransition = null;
+      }
+
+      updateSimulation(dt);
+      controls.update();
+      renderer.render(scene, camera);
+      updateProjectedLabels();
+    }
+
+    // Handle Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
